@@ -231,11 +231,23 @@ export async function getSigenDevices(env, fetchJson) {
   const id = systemId(env, await systems(env, fetchJson));
   const list = unwrap(await authed(env, fetchJson, `/openapi/system/${encodeURIComponent(id)}/devices`), "devices");
   if (!Array.isArray(list)) return null;
-  return list.map((d) => ({
-    type: d.deviceType || "Device",
-    status: d.status || "Unknown",
-    serial: d.serialNumber ? String(d.serialNumber).slice(-4) : null,
-  }));
+  const pick = (o, keys) => { for (const k of keys) if (o[k] !== undefined && o[k] !== null && o[k] !== "") return o[k]; return null; };
+  const out = list.map((raw) => {
+    // Some accounts return each device as a JSON string rather than an object.
+    let d = raw;
+    if (typeof d === "string") { try { d = JSON.parse(d); } catch { d = {}; } }
+    if (!d || typeof d !== "object") d = {};
+    const serial = pick(d, ["serialNumber", "sn", "snCode", "deviceSn"]);
+    return {
+      type: pick(d, ["deviceType", "type", "devType", "deviceTypeName"]),
+      status: pick(d, ["status", "deviceStatus", "devStatus", "state", "runningStatus"]),
+      serial: serial ? String(serial).slice(-4) : null,
+    };
+  });
+  if (out.length && out.every((x) => x.type === null && x.status === null)) {
+    console.warn(`ENERGY: sigen devices: unrecognised shape: ${JSON.stringify(list[0]).slice(0, 200)}`);
+  }
+  return out;
 }
 
 /**

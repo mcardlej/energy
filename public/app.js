@@ -884,12 +884,18 @@
     ];
     var h = current.health;
     if (h && h.length) {
-      var bad = h.filter(function (d) { return !/^normal$/i.test(d.status); });
+      // Only a reported fault or offline counts as a problem; a missing
+      // status is shown as unknown, not as an error.
+      var known = h.filter(function (d) { return d.status; });
+      var bad = known.filter(function (d) { return /fault|offline|error|alarm/i.test(d.status); });
+      var name = function (d) { return (d.type || "Device") + (d.serial ? " …" + d.serial : ""); };
       rows.push({ label: "System health", health: true,
-        state: bad.length ? "error" : "ok",
+        state: bad.length ? "error" : known.length ? "ok" : "off",
         detail: bad.length
-          ? bad.map(function (d) { return d.type + (d.serial ? " …" + d.serial : "") + " " + String(d.status).toLowerCase(); }).join(", ")
-          : "All " + h.length + " devices normal" });
+          ? bad.map(function (d) { return name(d) + " " + String(d.status).toLowerCase(); }).join(", ")
+          : known.length
+            ? "All " + known.length + " devices normal"
+            : h.length + " devices · status not reported" });
     }
 
     var host = $("sources");
