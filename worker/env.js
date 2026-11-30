@@ -51,8 +51,20 @@ export function sources(env) {
   return {
     amber: Boolean(str(env, "AMBER_API_TOKEN")),
     ha: Boolean(str(env, "HA_BASE_URL") && str(env, "HA_TOKEN")),
-    sigen: Boolean(str(env, "SIGEN_APP_KEY") && str(env, "SIGEN_APP_SECRET")),
+    sigen: Boolean(sigenKey(env) && sigenSecret(env)),
   };
+}
+
+/**
+ * Sigen credentials. A "Device Account" developer logs in with the Sigen
+ * account itself, so SIGEN_USERNAME / SIGEN_PASSWORD are accepted as well as
+ * SIGEN_APP_KEY / SIGEN_APP_SECRET.
+ */
+export function sigenKey(env) {
+  return str(env, "SIGEN_APP_KEY") || str(env, "SIGEN_USERNAME");
+}
+export function sigenSecret(env) {
+  return str(env, "SIGEN_APP_SECRET") || str(env, "SIGEN_PASSWORD");
 }
 
 /** True when no upstream is configured and the bundled sample should be served. */
