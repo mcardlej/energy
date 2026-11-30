@@ -154,18 +154,6 @@ export async function getSigenTelemetry(env, fetchJson) {
   const battSign = num(env, "SIGEN_BATTERY_SIGN", 1) < 0 ? -1 : 1;
   const signed = (v, s) => (v === null ? null : Number((v * s).toFixed(3)));
 
-  // Daily solar from System Realtime Data. Optional: a failure here never
-  // blocks the live flow.
-  let summary = null;
-  try {
-    summary = unwrap(
-      await authed(env, fetchJson, `/openapi/systems/${encodeURIComponent(id)}/summary`),
-      "summary"
-    );
-  } catch (e) {
-    console.warn(`ENERGY: sigen summary: ${e.message}`);
-  }
-
   const now = new Date().toISOString();
   const soc = n(flow.batterySoc);
   const capacity = n(env.BATTERY_CAPACITY_KWH) ?? n(sys && sys.batteryCapacity);
@@ -181,12 +169,6 @@ export async function getSigenTelemetry(env, fetchJson) {
       updatedAt: now,
       source: "sigen cloud",
     },
-    today: {
-      solar: n(summary && summary.dailyPowerGeneration),
-      exported: null,
-      imported: null,
-      consumed: null,
-    },
     battery: {
       soc,
       energy: soc !== null && capacity !== null ? Number(((soc / 100) * capacity).toFixed(1)) : null,
@@ -199,5 +181,43 @@ export async function getSigenTelemetry(env, fetchJson) {
       updatedAt: now,
       source: "sigen cloud",
     },
+  };
+}
+
+/**
+ * Today's power history (System Historical Data, level Day): daily totals and
+ * the in day points used for earnings and the day chart.
+ */
+export async function getSigenDay(env, fetchJson, date, tz, zonedToUtc) {
+  const list = await systems(env, fetchJson);
+  const wanted = str(env, "SIGEN_SYSTEM_ID");
+  const id = wanted || list[0].systemId;
+  const d = unwrap(
+    await authed(env, fetchJson,
+      `/openapi/systems/${encodeURIComponent(id)}/history?level=Day&date=${encodeURIComponent(date)}`),
+    "day history"
+  ) || {};
+  const items = (Array.isArray(d.itemList) ? d.itemList : [])
+    .map((x) => ({
+      t: zonedToUtc(x.dataTime, tz),
+      solar: n(x.pvTotalPower),
+      load: n(x.loadPower),
+      toGrid: n(x.toGridPower),
+      fromGrid: n(x.fromGridPower),
+      battery: n(x.esChargeDischargePower),
+      soc: n(x.batSoc),
+    }))
+    .filter((x) => x.t !== null && x.t <= Date.now())
+    .sort((a, b) => a.t - b.t);
+  return {
+    totals: {
+      solar: n(d.powerGeneration),
+      exported: n(d.powerToGrid),
+      imported: n(d.powerFromGrid),
+      consumed: n(d.powerUse),
+      charged: n(d.esCharging),
+      discharged: n(d.esDischarging),
+    },
+    items,
   };
 }

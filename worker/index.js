@@ -15,9 +15,10 @@
  */
 import { num, str, isDemo, sources, writesAllowed } from "./env.js";
 import { configResponse } from "./config.js";
-import { getPrice } from "./amber.js";
+import { getPrice, getDayPrices } from "./amber.js";
 import { getTelemetry, setMode, modeOptions } from "./homeassistant.js";
-import { getSigenTelemetry } from "./sigen.js";
+import { getSigenTelemetry, getSigenDay } from "./sigen.js";
+import { buildToday, localDate, timeZone, zonedToUtc } from "./today.js";
 
 /* ----------------------------------------------------------------- caching */
 
@@ -95,6 +96,26 @@ async function buildSnapshot(env) {
     telemetrySource,
   ]);
 
+  // Today's totals and earnings: Sigen day history x Amber day prices. Both
+  // change slowly, so they are cached for 10 minutes, and a failure here only
+  // leaves the Today card short; it never blocks the live view.
+  let today = telemetry ? telemetry.today || null : null;
+  if (!available.ha && available.sigen) {
+    const tz = timeZone(env);
+    const date = localDate(tz);
+    const [history, dayPrices] = await Promise.all([
+      settle("sigen cloud", () =>
+        cached(`sigen:day:${date}`, num(env, "SIGEN_DAY_CACHE_MS", 600_000), () =>
+          getSigenDay(env, fetchJson, date, tz, zonedToUtc))),
+      available.amber
+        ? settle("amber", () =>
+            cached(`amber:day:${date}`, num(env, "AMBER_DAY_CACHE_MS", 600_000), () =>
+              getDayPrices(env, fetchJson, date)))
+        : null,
+    ]);
+    if (history) today = buildToday(history, dayPrices, tz);
+  }
+
   const readOnly = !writesAllowed(env);
   const battery = telemetry && telemetry.battery
     ? withEta(env, { ...telemetry.battery, readOnly })
@@ -107,7 +128,7 @@ async function buildSnapshot(env) {
     site: telemetry ? telemetry.site : null,
     battery,
     vehicle: telemetry ? telemetry.vehicle || null : null,
-    today: telemetry ? telemetry.today || null : null,
+    today,
     errors,
   };
 }
