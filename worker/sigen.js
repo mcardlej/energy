@@ -154,6 +154,18 @@ export async function getSigenTelemetry(env, fetchJson) {
   const battSign = num(env, "SIGEN_BATTERY_SIGN", 1) < 0 ? -1 : 1;
   const signed = (v, s) => (v === null ? null : Number((v * s).toFixed(3)));
 
+  // Daily solar from System Realtime Data. Optional: a failure here never
+  // blocks the live flow.
+  let summary = null;
+  try {
+    summary = unwrap(
+      await authed(env, fetchJson, `/openapi/systems/${encodeURIComponent(id)}/summary`),
+      "summary"
+    );
+  } catch (e) {
+    console.warn(`ENERGY: sigen summary: ${e.message}`);
+  }
+
   const now = new Date().toISOString();
   const soc = n(flow.batterySoc);
   const capacity = n(env.BATTERY_CAPACITY_KWH) ?? n(sys && sys.batteryCapacity);
@@ -168,6 +180,12 @@ export async function getSigenTelemetry(env, fetchJson) {
       car: n(flow.evPower) ?? n(flow.chargerPower),
       updatedAt: now,
       source: "sigen cloud",
+    },
+    today: {
+      solar: n(summary && summary.dailyPowerGeneration),
+      exported: null,
+      imported: null,
+      consumed: null,
     },
     battery: {
       soc,

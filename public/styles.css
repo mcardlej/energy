@@ -227,30 +227,41 @@ body[data-phase="loading"] .skel { color: transparent; background: var(--surface
 
 /* -------------------------------------------------------------------- flow */
 
-.flow { width: 100%; height: auto; display: block; max-height: 340px; }
-.node-circle { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 1; }
-.node-circle.home { fill: var(--surface); }
-.node-label { font-size: 15px; fill: var(--ink-mute); font-family: var(--font); }
-.node-val { font-size: 19px; font-weight: 700; font-family: var(--font); }
-.wire { stroke-width: 3; stroke-linecap: round; opacity: 0.18; }
-.wire[data-active="true"] { opacity: 0.55; }
-.flowdot { r: 4.5; opacity: 0; }
+.flow { width: 100%; height: auto; display: block; max-height: 360px; overflow: visible; }
+.node-ring { fill: var(--surface-2); stroke-width: 1.5; stroke-opacity: 0.55; }
+.node-ring.home { fill: var(--surface); stroke: var(--line-strong); stroke-opacity: 1; }
+.n-label { font-size: 14px; fill: var(--ink-mute); font-family: var(--font); }
+.n-soc { fill: var(--ink); font-weight: 600; }
+.n-val { font-size: 20px; font-weight: 700; font-family: var(--font); font-variant-numeric: tabular-nums; fill: var(--ink); }
+.n-sub { font-size: 12.5px; fill: var(--ink-mute); font-family: var(--font); }
+.node[data-active="false"] .node-ring { stroke-opacity: 0.2; }
+.node[data-active="false"] .n-val { fill: var(--ink-faint); }
+
+.wire { fill: none; stroke-linecap: round; stroke-width: 2; opacity: 0.16; }
+.wire[data-active="true"] {
+  opacity: 0.95;
+  stroke-width: var(--w, 3px);
+  stroke-dasharray: 1 9;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .flowdot[data-active="true"] {
-    animation: flow var(--speed, 2s) linear infinite;
-    animation-delay: var(--delay, 0s);
+  .wire[data-active="true"] {
+    animation: dash var(--speed, 1.2s) linear infinite;
     animation-direction: var(--dir, normal);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .flowdot[data-active="true"] { opacity: 0.9; }
+@keyframes dash { to { stroke-dashoffset: -20; } }
+
+/* Live cost or earning line in the price card */
+.rate {
+  display: inline-flex; align-items: center; gap: 8px; margin: -4px 0 14px;
+  padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 600;
+  background: var(--surface-2);
 }
-@keyframes flow {
-  0% { transform: translate(0, 0); opacity: 0; }
-  15% { opacity: 1; }
-  85% { opacity: 1; }
-  100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
-}
+.rate-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint); }
+.rate[data-kind="earn"] { color: var(--battery); background: color-mix(in srgb, var(--battery) 14%, transparent); }
+.rate[data-kind="earn"] .rate-dot { background: var(--battery); }
+.rate[data-kind="cost"] { color: var(--grid-in); background: color-mix(in srgb, var(--grid-in) 14%, transparent); }
+.rate[data-kind="cost"] .rate-dot { background: var(--grid-in); }
 
 /* ----------------------------------------------------------------- battery */
 
