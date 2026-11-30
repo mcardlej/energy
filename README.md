@@ -287,6 +287,28 @@ or region error usually means `SIGEN_REGION` is wrong. For live, second by
 second readings, battery mode control and the car, add Home Assistant
 (below). When both are configured, Home Assistant is used for telemetry.
 
+## Hosting on Cloudflare Pages
+
+The app runs on either a Worker or a Pages project from the same code. For
+Pages, `functions/_middleware.js` sends every request through the Worker code,
+so `/config.js`, `/api/state` and the page itself all come from one Pages site.
+
+Pages project settings (*Workers & Pages, your project, Settings*):
+
+- **Build output directory:** `public`
+- **Build command:** none
+- **Root directory:** the repository root (where `functions/` lives)
+- **Variables and Secrets (Production):** `AMBER_API_TOKEN` and any other
+  settings from this README
+
+Secrets only reach new deployments, so redeploy after adding one (*Deployments,
+latest, Retry deployment*, or push a commit).
+
+Check it worked by opening `/config.js` on your site. It should start with
+`window.ENERGY_CONFIG = {` and list `"prices": "Amber"`. If it starts with
+"LOCAL DEVELOPMENT FALLBACK ONLY", Functions are not running: check the root
+directory setting and the latest deployment's build log.
+
 ## Install on iPhone
 
 1. Open the dashboard URL in **Safari** and sign in through Cloudflare Access.
