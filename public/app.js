@@ -580,14 +580,7 @@
       current.vehicle.present ? [titleCase(current.vehicle.source || current.vehicle.name), current.vehicle.updatedAt, "vehicle"] : null,
     ].filter(Boolean);
 
-    var host = $("sources");
-    host.textContent = "";
-    list.forEach(function (s) {
-      var span = document.createElement("span");
-      span.textContent = s[0] + " · " + relative(s[1]);
-      span.dataset.stale = isStale(s[1], s[2]) ? "true" : "false";
-      host.appendChild(span);
-    });
+    renderConnections(hasSite);
 
     var stale = list.filter(function (s) { return isStale(s[1], s[2]); });
     document.body.dataset.stale = stale.length ? "true" : "false";
@@ -600,6 +593,49 @@
     } else {
       hideBanner();
     }
+  }
+
+  /**
+   * Footer: every data source, whether it is set up, and whether it is
+   * actually delivering. "connected" comes from /config.js (which secrets
+   * exist); "failing" from the snapshot's errors[].
+   */
+  function renderConnections(hasSite) {
+    var c = CFG.connected || null;
+    var failed = function (names) {
+      return current.errors.find(function (e) { return names.indexOf(String(e.source).toLowerCase()) !== -1; });
+    };
+    var rows = [
+      { label: "Prices", via: c ? c.prices : null, has: current.price.present, ts: current.price.updatedAt, kind: "price", err: failed(["amber"]) },
+      { label: "Solar and battery", via: c ? c.telemetry : null, has: hasSite, ts: current.site.updatedAt, kind: "site", err: failed(["sigen", "sigen cloud"]) },
+      { label: "Car", via: c ? c.vehicle : null, has: current.vehicle.present, ts: current.vehicle.updatedAt, kind: "vehicle", err: failed(["polestar"]) },
+    ];
+
+    var host = $("sources");
+    host.textContent = "";
+    rows.forEach(function (r) {
+      var state, detail;
+      if (CFG.demo) { state = "sample"; detail = "Sample data"; }
+      else if (!r.via) { state = "off"; detail = "Not connected"; }
+      else if (r.err) { state = "error"; detail = r.via + " · error: " + (r.err.message || "unavailable"); }
+      else if (!r.has) { state = "error"; detail = r.via + " · no data yet"; }
+      else if (isStale(r.ts, r.kind)) { state = "stale"; detail = r.via + " · stale, " + relative(r.ts); }
+      else { state = "ok"; detail = r.via + " · " + relative(r.ts); }
+
+      var row = document.createElement("div");
+      row.className = "conn";
+      row.dataset.state = state;
+      var dot = document.createElement("span");
+      dot.className = "conn-dot";
+      var name = document.createElement("span");
+      name.className = "conn-name";
+      name.textContent = r.label;
+      var info = document.createElement("span");
+      info.className = "conn-info";
+      info.textContent = detail;
+      row.appendChild(dot); row.appendChild(name); row.appendChild(info);
+      host.appendChild(row);
+    });
   }
 
   function render(state) {

@@ -43,6 +43,14 @@ export function buildConfig(env) {
     // so the UI can never offer a control that is going to 403.
     readOnly: bool(env, "READ_ONLY", false) || !writesAllowed(env),
 
+    // Which sources have credentials set, for the footer. Names only; never
+    // the credentials themselves.
+    connected: (() => {
+      const s = sources(env);
+      const telemetry = s.ha ? "Home Assistant" : s.sigen ? "Sigen cloud" : null;
+      return { prices: s.amber ? "Amber" : null, telemetry, vehicle: s.ha ? "Home Assistant" : null };
+    })(),
+
     locale: str(env, "LOCALE", "en-AU"),
     timeZone: str(env, "TIME_ZONE", "Australia/Melbourne"),
     priceUnit: str(env, "PRICE_UNIT", "c/kWh"),

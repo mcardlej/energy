@@ -343,8 +343,21 @@ dd.discharging { color: var(--solar); }
 /* ------------------------------------------------------------------ footer */
 
 footer { text-align: center; font-size: 12px; color: var(--ink-faint); padding: 6px 0; display: grid; gap: 4px; }
-.sources { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
-.sources span[data-stale="true"] { color: var(--warn); }
+.sources {
+  display: grid; gap: 0; text-align: left; font-size: 13px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 4px 14px;
+}
+.conn { display: grid; grid-template-columns: 10px auto 1fr; align-items: center; gap: 10px; padding: 9px 0; }
+.conn + .conn { border-top: 1px solid var(--line); }
+.conn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint); }
+.conn-name { color: var(--ink); font-weight: 500; }
+.conn-info { color: var(--ink-mute); text-align: right; overflow-wrap: anywhere; }
+.conn[data-state="ok"] .conn-dot { background: var(--battery); }
+.conn[data-state="stale"] .conn-dot { background: var(--warn); }
+.conn[data-state="stale"] .conn-info { color: var(--warn); }
+.conn[data-state="error"] .conn-dot { background: var(--danger); }
+.conn[data-state="error"] .conn-info { color: var(--danger); }
+.conn[data-state="sample"] .conn-dot { background: var(--accent); }
 
 /* ------------------------------------------------------------------- toast */
 
