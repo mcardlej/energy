@@ -134,9 +134,11 @@ async function buildSnapshot(env) {
     ]);
     if (today) today.car = buildCar(car, dayPrices);
 
-    // Fixed charges (cents per day): network supply charge plus Amber's
-    // membership fee spread over the month. Both optional settings.
-    const fixed = num(env, "SUPPLY_CHARGE_CENTS_PER_DAY", 0) + (num(env, "AMBER_FEE_DOLLARS_PER_MONTH", 0) * 100 * 12) / 365;
+    // Fixed charges (cents per day): network supply charge, metering charge,
+    // and Amber's membership fee spread over the month. All optional.
+    const fixed = num(env, "SUPPLY_CHARGE_CENTS_PER_DAY", 0) +
+      num(env, "METERING_CHARGE_CENTS_PER_DAY", 0) +
+      (num(env, "AMBER_FEE_DOLLARS_PER_MONTH", 0) * 100 * 12) / 365;
     if (fixed > 0) {
       if (today) today.fixed = Number(fixed.toFixed(1));
       if (usage) { usage.fixed = Number(fixed.toFixed(1)); usage.netAfterFixed = Number((usage.net - fixed).toFixed(1)); }

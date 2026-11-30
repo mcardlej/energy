@@ -343,6 +343,7 @@ Add these **Text** settings to include fixed costs in Today and Yesterday:
 | Setting | Example | Meaning |
 |---|---|---|
 | `SUPPLY_CHARGE_CENTS_PER_DAY` | `120.5` | Network daily supply charge, cents per day incl. GST |
+| `METERING_CHARGE_CENTS_PER_DAY` | `25.3` | Meter charge, cents per day incl. GST (if billed per year, divide by 365) |
 | `AMBER_FEE_DOLLARS_PER_MONTH` | `25` | Amber membership fee, dollars per month |
 
 ## Install on iPhone
