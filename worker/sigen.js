@@ -6,7 +6,8 @@
  * Apply for an app on the Sigenergy developer portal (it is reviewed by
  * Sigenergy and can take a few days), then set:
  *
- *   SIGEN_APP_KEY, SIGEN_APP_SECRET   (Secrets)
+ *   SIGEN_APP_KEY, SIGEN_APP_SECRET   (Secrets), or for a "Device Account"
+ *   developer, SIGEN_USERNAME and SIGEN_PASSWORD (your Sigen login)
  *   SIGEN_SYSTEM_ID                   (optional; first system is used if unset)
  *   SIGEN_REGION                      (optional; default "aus")
  *
@@ -23,7 +24,7 @@
  * failures are reported in the snapshot's `errors[]` rather than blanking the
  * page.
  */
-import { str, num } from "./env.js";
+import { str, num, sigenKey, sigenSecret } from "./env.js";
 
 const REGION_HOSTS = {
   aus: "https://openapi-aus.sigencloud.com",
@@ -72,7 +73,7 @@ function b64(s) {
 
 async function accessToken(env, fetchJson) {
   if (token && Date.now() < token.expiresAt) return token.value;
-  const key = b64(`${str(env, "SIGEN_APP_KEY")}:${str(env, "SIGEN_APP_SECRET")}`);
+  const key = b64(`${sigenKey(env)}:${sigenSecret(env)}`);
   const res = await fetchJson(`${baseUrl(env)}/openapi/auth/login/key`, {
     method: "POST",
     headers: baseHeaders(env),
