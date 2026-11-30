@@ -62,6 +62,14 @@
     return s + Math.abs(v).toFixed(digits === undefined ? 1 : digits);
   }
   function text(el, value) { if (el && el.textContent !== value) el.textContent = value; }
+  /** "1h 15m", "45m", "2d" */
+  function short(secs) {
+    if (secs === null || secs === undefined || secs < 0) return "—";
+    var m = Math.round(secs / 60), h = Math.floor(m / 60);
+    if (h >= 48) return Math.round(h / 24) + "d";
+    return h ? h + "h " + (m % 60) + "m" : m + "m";
+  }
+
   function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
   var hourFmt = new Intl.DateTimeFormat(CFG.locale || undefined, {
@@ -290,8 +298,8 @@
 
   function renderPrice(p) {
     var key = p.spike ? "spike" : p.descriptor;
-    $("amberCard").style.setProperty("--tint", tintFor(key));
-    text($("priceDescriptor"), p.present ? DESCRIPTORS[key] : "Not connected");
+    $("priceTag").style.setProperty("--tint", tintFor(key));
+    text($("priceDescriptor"), p.present ? DESCRIPTORS[key] + " price" : "Prices not connected");
     text($("priceBuy"), fmt(p.buy));
     text($("priceFeedIn"), fmt(p.feedIn));
     text($("priceBuyUnit"), CFG.priceUnit);
@@ -522,7 +530,7 @@
     var cents, what;
     if (g > EPS) { cents = -g * p.buy; what = "importing " + fmtAbs(g) + " kW"; }
     else if (g < -EPS && p.feedIn !== null) { cents = -g * p.feedIn; what = "exporting " + fmtAbs(g) + " kW"; }
-    else { box.dataset.kind = "none"; text($("liveRateText"), "Grid balanced"); return; }
+    else { box.hidden = true; return; }
     box.dataset.kind = cents >= 0 ? "earn" : "cost";
     text($("liveRateText"), (cents >= 0 ? "Earning " : "Costing ") + money(cents) + "/hr · " + what);
   }
@@ -536,12 +544,13 @@
     var soc = b.soc === null ? null : clamp(b.soc, 0, 100);
     text($("battSoc"), soc === null ? "—" : Math.round(soc).toString());
     $("battBar").style.width = (soc || 0) + "%";
-    var p = b.power, sub;
-    if (p === null) sub = "—";
-    else if (p > EPS) sub = "Charging " + fmtAbs(p) + " kW" + (soc < 100 && b.secondsToFull ? " · full in " + duration(b.secondsToFull) : "");
-    else if (p < -EPS) sub = "Using " + fmtAbs(p) + " kW" + (b.secondsToEmpty ? " · " + duration(b.secondsToEmpty) + " left" : "");
-    else sub = soc === 100 ? "Full" : "Idle";
-    text($("battSub"), sub);
+    var p = b.power, l1 = "—", l2 = "";
+    if (p !== null && p > EPS) { l1 = "Charging " + fmtAbs(p) + " kW"; if (soc < 100 && b.secondsToFull) l2 = "Full in " + short(b.secondsToFull); }
+    else if (p !== null && p < -EPS) { l1 = "Using " + fmtAbs(p) + " kW"; if (b.secondsToEmpty) l2 = short(b.secondsToEmpty) + " left"; }
+    else if (p !== null) l1 = soc === 100 ? "Full" : "Idle";
+    var sub = $("battSub");
+    sub.textContent = "";
+    [l1, l2].filter(Boolean).forEach(function (t) { var e = document.createElement("span"); e.textContent = t; sub.appendChild(e); });
     renderModes(b);
   }
 
