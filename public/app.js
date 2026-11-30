@@ -588,10 +588,13 @@
   function renderAlert(st) {
     var box = $("alert"), p = st.price, b = st.battery, a = null;
     if (p.buy !== null && p.buy < 0) {
-      a = { level: "good", icon: "tick", text: "Paid " + fmtAbs(p.buy) + "c/kWh to use power",
+      a = { level: "good", icon: "tick", text: "You're getting paid to use electricity!",
         full: "The price is negative: you are paid " + fmtAbs(p.buy) + "c for each kWh you use right now." };
     } else if (p.feedIn !== null && p.feedIn < 0) {
-      a = { level: "bad", icon: "warn", text: "Exporting costs " + fmtAbs(p.feedIn) + "c/kWh",
+      // Not exporting while feed in is negative means the system is holding
+      // solar back; still exporting means it is costing money.
+      var exporting = (st.site.grid || 0) < -EPS;
+      a = { level: "bad", icon: "warn", text: exporting ? "Exporting at a cost" : "Solar being curtailed",
         full: "Feed in is negative: sending solar to the grid costs " + fmtAbs(p.feedIn) + "c per kWh right now. Using it at home is better." };
     } else if (p.series.length > 1 && p.buy !== null) {
       var threshold = Math.max(40, p.buy * 3);
@@ -603,7 +606,7 @@
           cover = hrs >= 24 ? "1 day+" : hrs >= 1.5 ? "~" + Math.round(hrs) + "h" : "~" + Math.max(10, Math.round(hrs * 6) * 10) + "m";
         }
         a = { level: "bad", icon: "up",
-          text: fmt(spike.perKwh, 0) + "c at " + hourShort.format(spike.start) + (cover ? " · battery covers " + cover : ""),
+          text: "Spike warning! " + fmt(spike.perKwh, 0) + "c at " + hourShort.format(spike.start),
           full: "Price rises to " + fmt(spike.perKwh, 0) + "c at " + hourFmt.format(spike.start) + "." +
             (cover ? " At the current use your battery (" + Math.round(b.soc) + "%) covers " + cover.replace("~", "about ") + "." : "") };
       }
