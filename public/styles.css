@@ -176,7 +176,8 @@ body[data-phase="loading"] .skel { color: transparent; background: var(--surface
 .c-solar { background: var(--solar); } .c-home { background: var(--ink-mute); } .c-ink { background: var(--ink); }
 .c-export { background: var(--grid-out); } .c-import { background: var(--grid-in); } .c-batt { background: var(--battery); }
 .c-car { background: var(--car); }
-.alert { margin: 8px 0 14px; font-size: 13px; font-weight: 500; color: #8a5300; }
+.alert { display: flex; align-items: center; gap: 6px; margin: 8px 0 14px; font-size: 13px; font-weight: 600; color: #8a5300; }
+.alert svg { width: 15px; height: 15px; flex: none; }
 .alert[data-level="good"] { color: #0f6b35; }
 .alert[data-level="bad"] { color: #b4233c; }
 .yesterday { margin-top: 10px; font-size: 13px; color: var(--ink-mute); }
