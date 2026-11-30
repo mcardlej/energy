@@ -56,7 +56,7 @@
       <span class="tag" id="priceTag"><span class="dot"></span><span id="priceDescriptor">Loading</span></span>
       <span class="rate" id="liveRate" hidden><span id="liveRateText"></span></span>
     </div>
-    <p class="summary" id="summary">Fetching the latest readings.</p>
+    <p class="summary sr-only" id="summary">Fetching the latest readings.</p>
     <p class="alert" id="alert" hidden></p>
     <div class="stats">
       <div class="stat"><div class="label">Feed in</div><div class="v"><span id="priceFeedIn">—</span><small id="priceFeedInUnit">c/kWh</small></div></div>
@@ -101,8 +101,6 @@
       <div class="tile"><div class="label"><i class="c-home"></i>Home use</div><div class="v"><span id="todayConsumed">—</span><small>kWh</small></div></div>
       <div class="tile"><div class="label"><i class="c-export"></i>Exported</div><div class="v"><span id="todayExported">—</span><small>kWh</small></div></div>
       <div class="tile"><div class="label"><i class="c-import"></i>Imported</div><div class="v"><span id="todayImported">—</span><small>kWh</small></div></div>
-      <div class="tile"><div class="label"><i class="c-batt"></i>Self powered</div><div class="v"><span id="todaySelf">—</span><small>%</small></div></div>
-      <div class="tile"><div class="label"><i class="c-batt"></i>Battery in / out</div><div class="v"><span id="todayBatt">—</span><small>kWh</small></div></div>
       <div class="tile" id="carTile" hidden><div class="label"><i class="c-car"></i>Car charged</div><div class="v"><span id="todayCar">—</span><small>kWh</small></div><div class="tile-sub" id="todayCarCost"></div></div>
     </div>
     <div class="chart day" id="dayChart" role="img" aria-label="Solar and home use today"></div>
@@ -116,8 +114,7 @@
       <span class="fresh" id="forecastRange"></span>
     </div>
     <div class="chart" id="forecastChart" role="img" aria-label="Price forecast chart"></div>
-    <div class="forecast-foot">Cheapest 2 hours: <strong id="priceForecast">—</strong></div>
-    <div class="forecast-foot solar-foot" id="solarLine" hidden><i class="c-solar"></i><span id="solarText"></span></div>
+    <div class="forecast-foot"><span>Cheapest 2 hours <strong id="priceForecast">—</strong></span><span class="solar-foot" id="solarLine" hidden><i class="c-solar"></i><span id="solarText"></span></span></div>
   </section>
 
   <!-- Vehicle (Home Assistant only) -->
@@ -135,7 +132,10 @@
   </section>
 
   <footer>
-    <div class="sources" id="sources"></div>
+    <details class="sources-box" id="sourcesBox">
+      <summary><span class="sum-dot" id="sourcesDot"></span><span id="sourcesSummary">Connecting</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="sources" id="sources"></div>
+    </details>
     <div id="footNote"></div>
   </footer>
 </main>
