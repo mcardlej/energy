@@ -210,6 +210,7 @@
       updatedAt: fallback || Date.now(),
       yesterday: raw.yesterday && typeof raw.yesterday === "object" ? {
         date: raw.yesterday.date || null, net: num(raw.yesterday.net),
+        fixed: num(raw.yesterday.fixed), netAfterFixed: num(raw.yesterday.netAfterFixed),
         importCost: num(raw.yesterday.importCost), exportEarned: num(raw.yesterday.exportEarned),
         estimated: !!raw.yesterday.estimated,
       } : null,
@@ -218,6 +219,7 @@
         restOfToday: num(raw.solar.restOfToday), tomorrow: num(raw.solar.tomorrow),
         tomorrowLow: num(raw.solar.tomorrowLow), tomorrowHigh: num(raw.solar.tomorrowHigh),
         updatedAt: parseTime(raw.solar.updatedAt),
+        calibration: raw.solar.calibration ? { factor: num(raw.solar.calibration.factor), days: num(raw.solar.calibration.days) } : null,
         series: raw.solar.series.map(function (x) { return { start: parseTime(x.start), end: parseTime(x.end), kw: num(x.kw) }; })
           .filter(function (x) { return x.start && x.kw !== null; }),
       } : null,
@@ -274,7 +276,7 @@
         charged: num(today.charged), discharged: num(today.discharged),
         selfPowered: num(today.selfPowered),
         earned: num(today.earned), spent: num(today.spent), net: num(today.net),
-        saved: num(today.saved), baseline: num(today.baseline),
+        saved: num(today.saved), baseline: num(today.baseline), fixed: num(today.fixed),
         car: today.car ? { kwh: num(today.car.kwh), cost: num(today.car.cost) } : null,
         pricedShare: num(today.pricedShare),
         dayStart: parseTime(today.dayStart),
@@ -335,6 +337,10 @@
     if (sol.restOfToday > 0.1) parts.push(fmtAbs(sol.restOfToday, 0) + " kWh more today");
     parts.push(fmtAbs(sol.tomorrow, 0) + " kWh tomorrow");
     text($("solarText"), parts.join(" · "));
+    var c = sol.calibration;
+    $("solarLine").title = c && c.factor
+      ? "Adjusted to your system: it has made " + Math.round(c.factor * 100) + "% of Solcast's estimate over the last " + c.days + " days."
+      : "Solcast forecast (not yet adjusted to your system).";
   }
 
   var SVGNS = "http://www.w3.org/2000/svg";
@@ -768,17 +774,21 @@
       text($("todayNetLabel"), useSaved ? (v >= 0 ? "Saved today" : "Cost today") : (v >= 0 ? "Earned from the grid today" : "Spent on the grid today"));
       text($("todayMoneySub"),
         "Earned " + money(t.earned || 0) + " · paid " + money(t.spent || 0) +
-        (useSaved && t.baseline !== null ? " · " + money(t.baseline) + " without solar" : ""));
+        (useSaved && t.baseline !== null ? " · " + money(t.baseline) + " without solar" : "") +
+        (t.fixed ? " · plus " + money(t.fixed) + " fixed charges" : ""));
     }
     var y = current.yesterday, yEl = $("yesterday");
     yEl.hidden = !y || y.net === null;
     if (y && y.net !== null) {
       yEl.textContent = "";
-      yEl.appendChild(document.createTextNode("Yesterday (Amber bill) "));
+      var withFixed = y.netAfterFixed !== null;
+      var yv = withFixed ? y.netAfterFixed : y.net;
+      yEl.appendChild(document.createTextNode(withFixed ? "Yesterday's bill " : "Yesterday (Amber bill) "));
       var strong = document.createElement("strong");
-      strong.textContent = (y.net >= 0 ? "+" : "\u2212") + money(y.net);
+      strong.textContent = (yv >= 0 ? "+" : "\u2212") + money(yv);
       yEl.appendChild(strong);
-      yEl.title = "Import " + money(y.importCost || 0) + ", export " + money(y.exportEarned || 0) + ", excl. supply charge" + (y.estimated ? ", includes estimates" : "");
+      yEl.title = "Import " + money(y.importCost || 0) + ", export " + money(y.exportEarned || 0) +
+        (withFixed ? ", fixed charges " + money(y.fixed) : ", excl. supply charge") + (y.estimated ? ", includes estimates" : "");
     }
 
     var set = function (id, v, d) {

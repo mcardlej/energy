@@ -106,7 +106,7 @@ export async function getPrice(env, fetchJson) {
   if (!token) return null;
   const siteId = str(env, "AMBER_SITE_ID") || (await findSite(token, fetchJson));
 
-  const next = num(env, "AMBER_FORECAST_INTERVALS", 16);
+  const next = num(env, "AMBER_FORECAST_INTERVALS", 24); // 12 hours at 30 minutes
   const url = `${API}/sites/${encodeURIComponent(siteId)}/prices/current?next=${next}&resolution=30`;
 
   const intervals = await fetchJson(url, {
