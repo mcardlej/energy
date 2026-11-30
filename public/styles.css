@@ -175,6 +175,13 @@ body[data-phase="loading"] .skel { color: transparent; background: var(--surface
 @media (prefers-reduced-motion: reduce) { .bar-fill { transition: none; } }
 .c-solar { background: var(--solar); } .c-home { background: var(--ink-mute); } .c-ink { background: var(--ink); }
 .c-export { background: var(--grid-out); } .c-import { background: var(--grid-in); } .c-batt { background: var(--battery); }
+.c-car { background: var(--car); }
+.alert { margin: -6px 0 16px; padding: 10px 12px; border-radius: 12px; font-size: 14px; font-weight: 500; background: #fff7e6; color: #8a5300; }
+.alert[data-level="good"] { background: #ecfdf3; color: #0f6b35; }
+.alert[data-level="bad"] { background: #fff1f2; color: #a8122f; }
+.yesterday { margin-top: 10px; font-size: 13px; color: var(--ink-mute); }
+.yesterday strong { color: var(--ink); font-weight: 600; }
+.tile-sub { font-size: 12px; color: var(--ink-mute); margin-top: 2px; }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-mute); margin-top: 6px; }
 .legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 
@@ -339,20 +346,31 @@ footer { font-size: 12px; color: var(--ink-faint); display: grid; gap: 6px; text
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px; max-width: 1080px; align-items: stretch;
   }
-  .banner { grid-column: 1 / -1; grid-row: 1; }
-  .now { grid-column: 1; grid-row: 2; }
-  .flow-card { grid-column: 2; grid-row: 2 / 4; }
-  .today-card { grid-column: 1; grid-row: 3 / 5; }
-  #forecastCard { grid-column: 2; grid-row: 4; }
-  #vehicleCard { grid-column: 1 / -1; grid-row: 5; }
-  footer { grid-column: 1 / -1; grid-row: 6; }
-  .card { display: flex; flex-direction: column; }
-  .card[hidden] { display: none; }
+  /* Header content lines up with the card edges below it. */
+  .top {
+    padding-left: max(calc(var(--gutter) + var(--safe-left)), calc((100% - 1080px) / 2 + var(--gutter)));
+    padding-right: max(calc(var(--gutter) + var(--safe-right)), calc((100% - 1080px) / 2 + var(--gutter)));
+  }
+  /* Natural flow: Now and Power flow share the first row; everything else
+     runs full width, so hidden cards leave no holes. */
+  .banner, .today-card, #forecastCard, #vehicleCard, footer { grid-column: 1 / -1; }
+  .now, .flow-card { display: flex; flex-direction: column; }
   .now .stats { margin-top: auto; }
   .flow-card .sankey { flex: 1; display: flex; align-items: center; }
   .flow-card .sankey svg { max-height: 300px; }
-  #forecastCard .chart { flex: 1; min-height: 132px; }
-  .today-card .chart.day { flex: 1; min-height: 110px; }
+
+  /* Today: money and tiles on the left, day chart on the right. */
+  .today-card:not([hidden]) {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px;
+    grid-template-areas: "head head" "money chart" "tiles chart" "tiles legend";
+    grid-template-rows: auto auto 1fr auto;
+  }
+  .today-card .card-head { grid-area: head; }
+  .today-card .money { grid-area: money; }
+  .today-card .tiles { grid-area: tiles; align-self: start; grid-template-columns: repeat(2, 1fr); }
+  .today-card .chart.day { grid-area: chart; height: auto; min-height: 200px; margin-top: 0; }
+  .today-card .legend { grid-area: legend; }
+  #forecastCard .chart { height: 170px; }
   .price-big { font-size: 68px; }
   .tiles { grid-template-columns: repeat(3, 1fr); }
 }

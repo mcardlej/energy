@@ -208,6 +208,12 @@
 
     return {
       updatedAt: fallback || Date.now(),
+      yesterday: raw.yesterday && typeof raw.yesterday === "object" ? {
+        date: raw.yesterday.date || null, net: num(raw.yesterday.net),
+        importCost: num(raw.yesterday.importCost), exportEarned: num(raw.yesterday.exportEarned),
+        estimated: !!raw.yesterday.estimated,
+      } : null,
+      health: Array.isArray(raw.health) ? raw.health : null,
       offline: !!raw.__offline,
       errors: Array.isArray(raw.errors) ? raw.errors : [],
       price: {
@@ -261,6 +267,8 @@
         charged: num(today.charged), discharged: num(today.discharged),
         selfPowered: num(today.selfPowered),
         earned: num(today.earned), spent: num(today.spent), net: num(today.net),
+        saved: num(today.saved), baseline: num(today.baseline),
+        car: today.car ? { kwh: num(today.car.kwh), cost: num(today.car.cost) } : null,
         pricedShare: num(today.pricedShare),
         dayStart: parseTime(today.dayStart),
         updatedAt: parseTime(today.updatedAt),
@@ -325,7 +333,8 @@
     card.hidden = s.length < 2;
     if (card.hidden) return;
 
-    var W = 340, H = 132, top = 14, bottom = 20;
+    var box = $("forecastChart");
+    var W = Math.max(200, box.clientWidth || 340), H = Math.max(100, box.clientHeight || 132), top = 14, bottom = 20;
     var vals = s.map(function (x) { return x.perKwh; });
     var max = Math.max.apply(null, vals.concat([0]));
     var min = Math.min.apply(null, vals.concat([0]));
@@ -535,6 +544,33 @@
     text($("liveRateText"), (cents >= 0 ? "Earning " : "Costing ") + money(cents) + "/hr · " + what);
   }
 
+  /**
+   * One heads up line, most important first: negative prices, then a
+   * coming spike with how long the battery could carry the house.
+   */
+  function renderAlert(st) {
+    var box = $("alert"), p = st.price, b = st.battery, msg = null, level = "warn";
+    if (p.buy !== null && p.buy < 0) {
+      msg = "Prices are negative: you are paid to use power right now."; level = "good";
+    } else if (p.feedIn !== null && p.feedIn < 0) {
+      msg = "Feed in is negative: exporting costs you right now. Better to charge the battery or car."; level = "bad";
+    } else if (p.series.length > 1 && p.buy !== null) {
+      var threshold = Math.max(40, p.buy * 3);
+      var spike = p.series.slice(1).find(function (x) { return x.descriptor === "spike" || x.perKwh >= threshold; });
+      if (spike) {
+        msg = "Prices jump to " + fmt(spike.perKwh, 0) + "c at " + hourFmt.format(spike.start) + ".";
+        if (b.soc !== null && b.capacity) {
+          var usable = b.capacity * b.soc / 100;
+          var load = Math.max(0.3, st.site.load || 0);
+          msg += " Battery at " + Math.round(b.soc) + "% could run the house for about " + short(usable / load * 3600) + " at the current use.";
+        }
+        level = "bad";
+      }
+    }
+    box.hidden = !msg;
+    if (msg) { box.dataset.level = level; text(box, msg); }
+  }
+
   function money(c) {
     c = Math.abs(c);
     return c >= 100 ? "$" + (c / 100).toFixed(2) : Math.round(c) + "c";
@@ -673,15 +709,27 @@
     if (!any) return;
 
     var hasMoney = t.net !== null;
-    $("todayMoney").hidden = !hasMoney;
+    $("todayMoney").hidden = !hasMoney && !current.yesterday;
     if (hasMoney) {
-      var net = $("todayNet");
-      text(net, (t.net < 0 ? "−" : "") + money(t.net));
-      net.className = "money-big " + (t.net >= 0 ? "pos" : "neg");
-      text($("todayNetLabel"), t.net >= 0 ? "Earned from the grid today" : "Spent on the grid today");
-      text($("todayEarned"), "Export earned " + money(t.earned || 0));
-      text($("todaySpent"), "Import cost " + money(t.spent || 0) +
-        (t.pricedShare !== null && t.pricedShare < 0.95 ? " · some prices missing" : "") + " · excl. supply charge");
+      var big = $("todayNet"), useSaved = t.saved !== null;
+      var v = useSaved ? t.saved : t.net;
+      text(big, (v < 0 ? "\u2212" : "") + money(v));
+      big.className = "money-big " + (v >= 0 ? "pos" : "neg");
+      text($("todayNetLabel"), useSaved ? (v >= 0 ? "Saved today" : "Cost today") : (v >= 0 ? "Earned from the grid today" : "Spent on the grid today"));
+      text($("todayMoneySub"),
+        "Export earned " + money(t.earned || 0) + " · import cost " + money(t.spent || 0) +
+        (useSaved && t.baseline !== null ? " · without solar and battery: " + money(t.baseline) : "") +
+        " · excl. supply charge");
+    }
+    var y = current.yesterday, yEl = $("yesterday");
+    yEl.hidden = !y || y.net === null;
+    if (y && y.net !== null) {
+      yEl.textContent = "";
+      yEl.appendChild(document.createTextNode("Yesterday on your Amber bill: "));
+      var strong = document.createElement("strong");
+      strong.textContent = (y.net >= 0 ? "earned " : "cost ") + money(y.net);
+      yEl.appendChild(strong);
+      yEl.appendChild(document.createTextNode(" (import " + money(y.importCost || 0) + ", export " + money(y.exportEarned || 0) + ")" + (y.estimated ? " · includes estimates" : "")));
     }
 
     var set = function (id, v, d) {
@@ -695,6 +743,12 @@
     set("todaySelf", t.selfPowered, 0);
     text($("todayBatt"), t.charged === null ? "—" : fmtAbs(t.charged) + " / " + fmtAbs(t.discharged));
     $("todayBatt").closest(".tile").hidden = t.charged === null;
+    var car = t.car;
+    $("carTile").hidden = !car || !(car.kwh > 0);
+    if (car && car.kwh > 0) {
+      text($("todayCar"), fmtAbs(car.kwh));
+      text($("todayCarCost"), car.cost !== null ? "about " + money(car.cost) + " from the grid" : "");
+    }
     if (t.updatedAt) text($("todayFresh"), relative(t.updatedAt));
 
     renderDayChart(t);
@@ -706,7 +760,8 @@
     var show = s.length > 3 && t.dayStart;
     host.hidden = !show; $("dayLegend").hidden = !show;
     if (!show) return;
-    var W = 340, H = 110, B = 16, DAY = 864e5;
+    // Draw at the real size so text is never stretched.
+    var W = Math.max(200, host.clientWidth || 340), H = Math.max(90, host.clientHeight || 110), B = 16, DAY = 864e5;
     var max = Math.max(1, Math.max.apply(null, s.map(function (x) { return Math.max(x.solar || 0, x.load || 0); })));
     var X = function (ts) { return clamp((ts - t.dayStart) / DAY, 0, 1) * W; };
     var Y = function (v) { return (H - B) - (v || 0) / max * (H - B - 8); };
@@ -715,6 +770,15 @@
     svg.appendChild(el("path", { d: line("solar") + " L" + X(s[s.length - 1].t).toFixed(1) + " " + (H - B) + " L" + X(s[0].t).toFixed(1) + " " + (H - B) + " Z", fill: "var(--solar)", opacity: 0.25 }));
     svg.appendChild(el("path", { d: line("solar"), fill: "none", stroke: "var(--solar)", "stroke-width": 1.8, "vector-effect": "non-scaling-stroke" }));
     svg.appendChild(el("path", { d: line("load"), fill: "none", stroke: "var(--ink)", "stroke-width": 1.5, opacity: 0.8, "vector-effect": "non-scaling-stroke" }));
+    var socPts = s.filter(function (x) { return x.soc !== null; });
+    $("socLegend").hidden = socPts.length < 2;
+    if (socPts.length > 1) {
+      var S = function (v) { return (H - B) - v / 100 * (H - B - 8); };
+      svg.appendChild(el("path", {
+        d: socPts.map(function (x, i) { return (i ? "L" : "M") + X(x.t).toFixed(1) + " " + S(x.soc).toFixed(1); }).join(" "),
+        fill: "none", stroke: "var(--battery)", "stroke-width": 1.5, "stroke-dasharray": "4 3", "vector-effect": "non-scaling-stroke",
+      }));
+    }
     svg.appendChild(el("line", { class: "zero", x1: 0, x2: W, y1: H - B, y2: H - B }));
     var nx = X(Date.now());
     svg.appendChild(el("line", { class: "now-line", x1: nx, x2: nx, y1: 0, y2: H - B }));
@@ -779,12 +843,22 @@
       { label: "Solar and battery", via: c ? c.telemetry : null, has: hasSite, ts: current.site.updatedAt, kind: "site", err: failed(["sigen", "sigen cloud"]) },
       { label: "Car", via: c ? c.vehicle : null, has: current.vehicle.present, ts: current.vehicle.updatedAt, kind: "vehicle", err: failed(["polestar"]) },
     ];
+    var h = current.health;
+    if (h && h.length) {
+      var bad = h.filter(function (d) { return !/^normal$/i.test(d.status); });
+      rows.push({ label: "System health", health: true,
+        state: bad.length ? "error" : "ok",
+        detail: bad.length
+          ? bad.map(function (d) { return d.type + (d.serial ? " …" + d.serial : "") + " " + String(d.status).toLowerCase(); }).join(", ")
+          : "All " + h.length + " devices normal" });
+    }
 
     var host = $("sources");
     host.textContent = "";
     rows.forEach(function (r) {
       var state, detail;
-      if (CFG.demo) { state = "sample"; detail = "Sample data"; }
+      if (r.health) { state = r.state; detail = r.detail; }
+      else if (CFG.demo) { state = "sample"; detail = "Sample data"; }
       else if (!r.via) { state = "off"; detail = "Not connected"; }
       else if (r.err) { state = "error"; detail = r.via + " · error: " + (r.err.message || "unavailable"); }
       else if (!r.has) { state = "error"; detail = r.via + " · no data yet"; }
@@ -812,6 +886,7 @@
     renderPrice(state.price);
     renderFlow(state.site, state.battery);
     renderRate(state);
+    renderAlert(state);
     renderBattery(state.battery);
     renderVehicle(state.vehicle);
     renderToday(state.today);
@@ -930,6 +1005,12 @@
       showBanner("Offline", "This device has no network connection.", "warn");
     });
 
+    // Charts are drawn at their real size, so redraw when it changes.
+    var resizeTimer;
+    window.addEventListener("resize", function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () { if (current) render(current); }, 150);
+    });
     initPullToRefresh();
     setInterval(renderFreshness, 15000);
     load(false);

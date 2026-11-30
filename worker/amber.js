@@ -73,6 +73,34 @@ export async function getDayPrices(env, fetchJson, date) {
   return [...byStart.values()].sort((a, b) => a.start - b.start);
 }
 
+/**
+ * Metered usage and cost for one day, straight from Amber (matches the
+ * bill; includes GST; usually available the following day). Generation is
+ * reported as negative kWh and negative cost.
+ */
+export async function getDayUsage(env, fetchJson, date) {
+  const token = str(env, "AMBER_API_TOKEN");
+  if (!token) return null;
+  const siteId = str(env, "AMBER_SITE_ID") || (await findSite(token, fetchJson));
+  const list = await fetchJson(
+    `${API}/sites/${encodeURIComponent(siteId)}/usage?startDate=${date}&endDate=${date}&resolution=30`,
+    { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } }
+  );
+  if (!Array.isArray(list) || !list.length) return null;
+  let importCost = 0, exportEarned = 0, importKwh = 0, exportKwh = 0, estimated = false;
+  for (const i of list) {
+    const kwh = Number(i.kwh) || 0, cost = Number(i.cost) || 0;
+    if (i.quality && i.quality !== "billable") estimated = true;
+    if (i.channelType === "feedIn") { exportKwh += Math.abs(kwh); exportEarned += -cost; }
+    else { importKwh += kwh; importCost += cost; }
+  }
+  const r = (v) => Number(v.toFixed(1));
+  return {
+    date, importCost: r(importCost), exportEarned: r(exportEarned),
+    net: r(exportEarned - importCost), importKwh: r(importKwh), exportKwh: r(exportKwh), estimated,
+  };
+}
+
 export async function getPrice(env, fetchJson) {
   const token = str(env, "AMBER_API_TOKEN");
   if (!token) return null;

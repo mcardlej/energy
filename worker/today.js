@@ -50,7 +50,7 @@ export function buildToday(history, prices, tz) {
   if (!history) return null;
   const { totals, items } = history;
 
-  let earned = 0, spent = 0, priced = 0, gridKwh = 0;
+  let earned = 0, spent = 0, priced = 0, gridKwh = 0, baseline = 0;
   // Fallback totals integrated from the points, for when Sigen's day totals
   // are missing.
   const sum = { solar: 0, exported: 0, imported: 0, consumed: 0, charged: 0, discharged: 0 };
@@ -76,7 +76,11 @@ export function buildToday(history, prices, tz) {
     if (!p) continue;
     priced += exp + imp;
     if (p.feedIn !== null) earned += exp * p.feedIn;
-    if (p.buy !== null) spent += imp * p.buy;
+    if (p.buy !== null) {
+      spent += imp * p.buy;
+      // What the home's use would have cost with no solar or battery.
+      baseline += Math.max(0, it.load || 0) * dtH * p.buy;
+    }
   }
 
   // Down sample to 15 minute points for the day chart.
@@ -117,6 +121,10 @@ export function buildToday(history, prices, tz) {
     earned: prices ? Number(earned.toFixed(1)) : null,
     spent: prices ? Number(spent.toFixed(1)) : null,
     net: prices ? Number((earned - spent).toFixed(1)) : null,
+    baseline: prices ? Number(baseline.toFixed(1)) : null,
+    // Saved = what the home would have cost from the grid, minus what the
+    // grid actually cost after export earnings.
+    saved: prices ? Number((baseline - (spent - earned)).toFixed(1)) : null,
     pricedShare: gridKwh > 0 ? Number((priced / gridKwh).toFixed(2)) : null,
     dayStart: new Date(zonedToUtc(`${date} 00:00`, tz)).toISOString(),
     series,
@@ -128,4 +136,22 @@ export function buildToday(history, prices, tz) {
 function close(b) {
   const r = (v) => Number((v / b.n).toFixed(2));
   return { t: new Date(b.key * 9e5).toISOString(), solar: r(b.solar), load: r(b.load), grid: r(b.grid), battery: r(b.battery), soc: b.soc };
+}
+
+/** Car charging today: energy, and cost at Amber's buy price when known. */
+export function buildCar(car, prices) {
+  if (!car) return null;
+  let cost = null;
+  if (prices && car.points.length > 1) {
+    cost = 0;
+    for (let i = 0; i < car.points.length; i++) {
+      const pt = car.points[i], next = car.points[i + 1], prev = car.points[i - 1];
+      let dtH = next ? (next.t - pt.t) / 3.6e6 : prev ? (pt.t - prev.t) / 3.6e6 : 0;
+      if (!(dtH > 0) || dtH > 1) dtH = 5 / 60;
+      const p = prices.find((x) => pt.t >= x.start - (x.start % 60000) && pt.t < x.end);
+      if (p && p.buy !== null) cost += pt.kw * dtH * p.buy;
+    }
+    cost = Number(cost.toFixed(1));
+  }
+  return { kwh: car.kwh, cost };
 }

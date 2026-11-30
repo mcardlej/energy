@@ -221,3 +221,45 @@ export async function getSigenDay(env, fetchJson, date, tz, zonedToUtc) {
     items,
   };
 }
+
+function systemId(env, list) {
+  return str(env, "SIGEN_SYSTEM_ID") || list[0].systemId;
+}
+
+/** Device List: type and status of each device, for a health line. */
+export async function getSigenDevices(env, fetchJson) {
+  const id = systemId(env, await systems(env, fetchJson));
+  const list = unwrap(await authed(env, fetchJson, `/openapi/system/${encodeURIComponent(id)}/devices`), "devices");
+  if (!Array.isArray(list)) return null;
+  return list.map((d) => ({
+    type: d.deviceType || "Device",
+    status: d.status || "Unknown",
+    serial: d.serialNumber ? String(d.serialNumber).slice(-4) : null,
+  }));
+}
+
+/**
+ * Car charging today from System Historical Data V1 (its Sankey and series
+ * include EV nodes). Returns null when the system reports no EV data.
+ */
+export async function getSigenCar(env, fetchJson, date, tz, zonedToUtc) {
+  const id = systemId(env, await systems(env, fetchJson));
+  const d = unwrap(
+    await authed(env, fetchJson, `/openapi/systems/${encodeURIComponent(id)}/v1/history?date=${encodeURIComponent(date)}&level=Day`),
+    "car history"
+  ) || {};
+  const nodes = (d.sankeyData && d.sankeyData.nodes) || [];
+  const evNodes = nodes.filter((x) => /^TO_EV/i.test(String(x.id)));
+  if (!evNodes.length) return null;
+  const kwh = evNodes.reduce((a, x) => a + (n(x.value) || 0), 0);
+  const series = ((d.chartData && d.chartData.dataSeries) || []).filter((x) => /^TO_EV/i.test(String(x.id)));
+  const points = [];
+  for (const sr of series) {
+    for (const p of sr.points || []) {
+      const t = zonedToUtc(p.time, tz);
+      if (t !== null) points.push({ t, kw: Math.abs(n(p.value) || 0) });
+    }
+  }
+  points.sort((a, b) => a.t - b.t);
+  return { kwh: Number(kwh.toFixed(1)), points };
+}
