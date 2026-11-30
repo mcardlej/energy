@@ -380,40 +380,77 @@
     return out + ".";
   }
 
-  function renderFlow(s) {
+  /**
+   * Sigen app style flow. Each line runs from source to sink as drawn in the
+   * SVG; --dir reverses the moving dashes when power goes the other way.
+   */
+  function renderFlow(s, b) {
     var solar = s.solar || 0, grid = s.grid || 0, batt = s.battery || 0, car = s.car || 0;
+    var importing = grid > EPS, exporting = grid < -EPS;
 
     text($("flowSolar"), fmtAbs(s.solar) + " kW");
+    text($("flowSolarSub"), solar > EPS ? "Generating" : "Idle");
+    $("nodeSolar").dataset.active = solar > EPS ? "true" : "false";
+
     text($("flowHome"), fmtAbs(s.load) + " kW");
-    text($("flowBattery"), signedFmt(s.battery) + " kW");
+
+    text($("flowBattSoc"), b.soc === null ? "—" : Math.round(b.soc) + "%");
+    text($("flowBattery"), fmtAbs(s.battery) + " kW");
+    text($("flowBattSub"), batt > EPS ? "Charging" : batt < -EPS ? "Discharging" : "Idle");
+    $("nodeBatt").dataset.active = Math.abs(batt) > EPS ? "true" : "false";
+    $("battIconFill").setAttribute("width", (21 * clamp(b.soc || 0, 0, 100) / 100).toFixed(1));
+
+    var gridColour = exporting ? "var(--grid-out)" : "var(--grid-in)";
     text($("flowGrid"), fmtAbs(s.grid) + " kW");
-    text($("flowGridLabel"), grid > EPS ? "Import" : grid < -EPS ? "Export" : "Grid");
-    text($("flowCar"), car > EPS ? fmtAbs(s.car) + " kW" : "Idle");
-
-    var importing = grid > EPS;
-    var gridColour = importing ? "var(--grid-in)" : "var(--grid-out)";
+    $("flowGrid").setAttribute("fill", Math.abs(grid) > EPS ? gridColour : "var(--ink-faint)");
+    text($("flowGridSub"), importing ? "Importing" : exporting ? "Exporting" : "Balanced");
+    $("gridRing").setAttribute("stroke", gridColour);
+    $("gridBolt").setAttribute("fill", gridColour);
     $("wireGrid").setAttribute("stroke", gridColour);
-    $("flowGrid").setAttribute("fill", gridColour);
-    $("gridBolt").setAttribute("fill", Math.abs(grid) > EPS ? gridColour : "var(--ink-faint)");
-    Array.prototype.forEach.call($("dotsGrid").children, function (d) { d.setAttribute("fill", gridColour); });
+    $("nodeGrid").dataset.active = Math.abs(grid) > EPS ? "true" : "false";
 
-    setWire("wireSolar", "dotsSolar", solar > EPS, false, solar);
-    setWire("wireBatt", "dotsBatt", Math.abs(batt) > EPS, batt < 0, Math.abs(batt));
-    setWire("wireGrid", "dotsGrid", Math.abs(grid) > EPS, importing, Math.abs(grid));
-    setWire("wireCar", "dotsCar", car > EPS, false, car);
+    // The car only appears while it is drawing power.
+    var carOn = car > EPS;
+    $("nodeCar").style.display = carOn ? "" : "none";
+    $("wireCar").style.display = carOn ? "" : "none";
+    text($("flowCar"), fmtAbs(s.car) + " kW");
+
+    setWire("wireSolar", solar > EPS, false, solar);
+    setWire("wireBatt", Math.abs(batt) > EPS, batt < 0, Math.abs(batt));   // drawn home to battery
+    setWire("wireGrid", Math.abs(grid) > EPS, exporting, Math.abs(grid));  // drawn grid to home
+    setWire("wireCar", carOn, false, car);
 
     text($("flowDesc"),
-      "Solar " + fmtAbs(s.solar) + " kilowatts, home " + fmtAbs(s.load) + " kilowatts, battery " +
-      (batt > EPS ? "charging at " + fmtAbs(batt) : batt < -EPS ? "discharging at " + fmtAbs(batt) : "idle at 0") +
-      " kilowatts, grid " + (importing ? "importing " : "exporting ") + fmtAbs(grid) + " kilowatts.");
+      "Solar " + fmtAbs(s.solar) + " kilowatts. Home using " + fmtAbs(s.load) + " kilowatts. Battery " +
+      (b.soc === null ? "" : Math.round(b.soc) + " percent, ") +
+      (batt > EPS ? "charging at " + fmtAbs(batt) : batt < -EPS ? "discharging at " + fmtAbs(batt) : "idle") +
+      " kilowatts. Grid " + (importing ? "importing " : exporting ? "exporting " : "balanced at ") + fmtAbs(grid) + " kilowatts." +
+      (carOn ? " Car charging at " + fmtAbs(car) + " kilowatts." : ""));
   }
 
-  function setWire(wireId, dotsId, active, reversed, kw) {
-    var dots = $(dotsId);
-    $(wireId).dataset.active = active ? "true" : "false";
-    dots.style.setProperty("--dir", reversed ? "reverse" : "normal");
-    dots.style.setProperty("--speed", clamp(3.4 / Math.max(kw, 0.1), 0.7, 3.4).toFixed(2) + "s");
-    Array.prototype.forEach.call(dots.children, function (d) { d.dataset.active = active ? "true" : "false"; });
+  function setWire(id, active, reversed, kw) {
+    var w = $(id);
+    w.dataset.active = active ? "true" : "false";
+    w.style.setProperty("--dir", reversed ? "reverse" : "normal");
+    w.style.setProperty("--w", (2.5 + Math.min(kw, 8) * 0.45).toFixed(1) + "px");
+    w.style.setProperty("--speed", clamp(1.8 / Math.max(kw, 0.2), 0.35, 1.8).toFixed(2) + "s");
+  }
+
+  /** "Earning 7c/hr" or "Costing $1.24/hr" from live grid power and price. */
+  function renderRate(st) {
+    var el = $("liveRate"), g = st.site.grid, p = st.price;
+    if (g === null || p.buy === null) { el.hidden = true; return; }
+    el.hidden = false;
+    var money = function (c) {
+      c = Math.abs(c);
+      return c >= 100 ? "$" + (c / 100).toFixed(2) : Math.round(c) + "c";
+    };
+    var cents, what;
+    if (g > EPS) { cents = -g * p.buy; what = "importing " + fmtAbs(g) + " kW at " + fmt(p.buy) + "c"; }
+    else if (g < -EPS && p.feedIn !== null) { cents = -g * p.feedIn; what = "exporting " + fmtAbs(g) + " kW at " + fmt(p.feedIn) + "c"; }
+    else { el.dataset.kind = "none"; text($("liveRateText"), "Grid balanced · nothing to pay"); return; }
+    el.dataset.kind = cents >= 0 ? "earn" : "cost";
+    text($("liveRateText"), (cents >= 0 ? "Earning " : "Costing ") + money(cents) + "/hr · " + what);
   }
 
   function renderBattery(b) {
@@ -454,6 +491,10 @@
     text($("modeCurrent"), pendingMode ? "Switching to " + modeLabel(b, pendingMode) : modeLabel(b, active));
     text($("modeLabel"), b.modes.length === 0 ? "Operating mode · not reported"
       : writable(b) || CFG.demo ? "Operating mode" : "Operating mode · read only");
+    // Only shown when a source reports modes (Home Assistant). With the Sigen
+    // cloud source, or a battery run by a VPP such as Amber, there is nothing
+    // to show or change here.
+    $("modeOpen").hidden = b.modes.length === 0;
     $("modeOpen").disabled = b.modes.length === 0 || pendingMode !== null;
   }
 
@@ -554,6 +595,8 @@
   function renderToday(t) {
     var any = [t.solar, t.exported, t.imported, t.consumed].some(function (x) { return x !== null; });
     $("todayCard").hidden = !any;
+    [["todaySolar", t.solar], ["todayExported", t.exported], ["todayImported", t.imported], ["todayConsumed", t.consumed]]
+      .forEach(function (x) { $(x[0]).closest(".today > div").hidden = x[1] === null; });
     text($("todaySolar"), fmtAbs(t.solar));
     text($("todayExported"), fmtAbs(t.exported));
     text($("todayImported"), fmtAbs(t.imported));
@@ -641,7 +684,8 @@
   function render(state) {
     current = state;
     renderPrice(state.price);
-    renderFlow(state.site);
+    renderFlow(state.site, state.battery);
+    renderRate(state);
     renderBattery(state.battery);
     renderVehicle(state.vehicle);
     renderToday(state.today);
