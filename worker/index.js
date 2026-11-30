@@ -15,10 +15,10 @@
  */
 import { num, str, isDemo, sources, writesAllowed } from "./env.js";
 import { configResponse } from "./config.js";
-import { getPrice, getDayPrices } from "./amber.js";
+import { getPrice, getDayPrices, getDayUsage } from "./amber.js";
 import { getTelemetry, setMode, modeOptions } from "./homeassistant.js";
-import { getSigenTelemetry, getSigenDay } from "./sigen.js";
-import { buildToday, localDate, timeZone, zonedToUtc } from "./today.js";
+import { getSigenTelemetry, getSigenDay, getSigenDevices, getSigenCar } from "./sigen.js";
+import { buildToday, buildCar, localDate, timeZone, zonedToUtc } from "./today.js";
 
 /* ----------------------------------------------------------------- caching */
 
@@ -100,6 +100,7 @@ async function buildSnapshot(env) {
   // change slowly, so they are cached for 10 minutes, and a failure here only
   // leaves the Today card short; it never blocks the live view.
   let today = telemetry ? telemetry.today || null : null;
+  const extras = { health: null, yesterday: null };
   if (!available.ha && available.sigen) {
     const tz = timeZone(env);
     const date = localDate(tz);
@@ -114,6 +115,25 @@ async function buildSnapshot(env) {
         : null,
     ]);
     if (history) today = buildToday(history, dayPrices, tz);
+
+    // Extras. Quiet on failure: they never raise the warning banner.
+    const quiet = async (name, fn) => {
+      try { return await fn(); } catch (e) { console.warn(`ENERGY: ${name}: ${e.message}`); return null; }
+    };
+    const yesterdayDate = localDate(tz, Date.now() - 864e5);
+    const [car, devices, usage] = await Promise.all([
+      quiet("sigen car", () => cached(`sigen:car:${date}`, num(env, "SIGEN_CAR_CACHE_MS", 600_000), () =>
+        getSigenCar(env, fetchJson, date, tz, zonedToUtc))),
+      quiet("sigen devices", () => cached("sigen:devices", num(env, "SIGEN_DEVICES_CACHE_MS", 1_800_000), () =>
+        getSigenDevices(env, fetchJson))),
+      available.amber
+        ? quiet("amber usage", () => cached(`amber:usage:${yesterdayDate}`, num(env, "AMBER_USAGE_CACHE_MS", 3_600_000), () =>
+            getDayUsage(env, fetchJson, yesterdayDate)))
+        : null,
+    ]);
+    if (today) today.car = buildCar(car, dayPrices);
+    extras.health = devices;
+    extras.yesterday = usage;
   }
 
   const readOnly = !writesAllowed(env);
@@ -129,6 +149,8 @@ async function buildSnapshot(env) {
     battery,
     vehicle: telemetry ? telemetry.vehicle || null : null,
     today,
+    yesterday: extras.yesterday,
+    health: extras.health,
     errors,
   };
 }

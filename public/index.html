@@ -57,6 +57,7 @@
       <span class="rate" id="liveRate" hidden><span id="liveRateText"></span></span>
     </div>
     <p class="summary" id="summary">Fetching the latest readings.</p>
+    <p class="alert" id="alert" hidden></p>
     <div class="stats">
       <div class="stat"><div class="label">Feed in</div><div class="v"><span id="priceFeedIn">—</span><small id="priceFeedInUnit">c/kWh</small></div></div>
       <div class="stat"><div class="label">Renewables</div><div class="v"><span id="priceRenewables">—</span><small>%</small></div></div>
@@ -90,9 +91,10 @@
       <span class="fresh" id="todayFresh"></span>
     </div>
     <div class="money" id="todayMoney" hidden>
-      <div class="label" id="todayNetLabel">Net from the grid</div>
+      <div class="label" id="todayNetLabel">Saved today</div>
       <div class="money-big" id="todayNet">—</div>
-      <div class="money-sub"><span class="earn" id="todayEarned">—</span><span class="spend" id="todaySpent">—</span></div>
+      <div class="money-sub" id="todayMoneySub"></div>
+      <div class="yesterday" id="yesterday" hidden></div>
     </div>
     <div class="tiles">
       <div class="tile"><div class="label"><i class="c-solar"></i>Solar</div><div class="v"><span id="todaySolar">—</span><small>kWh</small></div></div>
@@ -101,9 +103,10 @@
       <div class="tile"><div class="label"><i class="c-import"></i>Imported</div><div class="v"><span id="todayImported">—</span><small>kWh</small></div></div>
       <div class="tile"><div class="label"><i class="c-batt"></i>Self powered</div><div class="v"><span id="todaySelf">—</span><small>%</small></div></div>
       <div class="tile"><div class="label"><i class="c-batt"></i>Battery in / out</div><div class="v"><span id="todayBatt">—</span><small>kWh</small></div></div>
+      <div class="tile" id="carTile" hidden><div class="label"><i class="c-car"></i>Car charged</div><div class="v"><span id="todayCar">—</span><small>kWh</small></div><div class="tile-sub" id="todayCarCost"></div></div>
     </div>
     <div class="chart day" id="dayChart" role="img" aria-label="Solar and home use today"></div>
-    <div class="legend" id="dayLegend" hidden><span><i class="c-solar"></i>Solar</span><span><i class="c-ink"></i>Home use</span></div>
+    <div class="legend" id="dayLegend" hidden><span><i class="c-solar"></i>Solar</span><span><i class="c-ink"></i>Home use</span><span id="socLegend" hidden><i class="c-batt"></i>Battery %</span></div>
   </section>
 
   <!-- NEXT HOURS: forecast -->
