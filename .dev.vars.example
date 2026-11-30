@@ -12,7 +12,8 @@
 
 # --- credentials (type "Secret" in the dashboard) --------------------------
 AMBER_API_TOKEN=psk_00000000000000000000000000000000
-AMBER_SITE_ID=01ABCDEFGHIJKLMNOPQRSTUVWX
+# AMBER_SITE_ID is optional; found automatically when unset.
+# AMBER_SITE_ID=01ABCDEFGHIJKLMNOPQRSTUVWX
 
 # Sigenergy cloud OpenAPI (read only, direct; no Home Assistant needed).
 SIGEN_APP_KEY=

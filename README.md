@@ -253,15 +253,11 @@ cloud API itself.
 | Sigenergy | Official cloud OpenAPI (app key and secret) | Solar, home load, grid, battery power and charge | Every 5 min (API rate limit) |
 | Polestar | No official API | Not available direct; see Home Assistant below | |
 
-1. **Amber.** In the Amber app: *Settings, Developer, Generate API token*. Then
-   find your site ID:
-
-   ```bash
-   curl -H "Authorization: Bearer psk_YOUR_TOKEN" https://api.amber.com.au/v1/sites
-   ```
-
+1. **Amber.** In the Amber app: *Settings, Developer, Generate API token*.
    In Cloudflare, *Workers & Pages, home-energy, Settings, Variables and
-   Secrets*, add `AMBER_API_TOKEN` and `AMBER_SITE_ID` as **Secret**.
+   Secrets*, add `AMBER_API_TOKEN` as a **Secret**. That is all: the Worker
+   looks up your site itself. (Only if your account has more than one active
+   site do you need to add `AMBER_SITE_ID` as well.)
 
 2. **Sigenergy.** Register on the Sigenergy developer portal (ask your
    installer or Sigenergy support if you cannot find it in mySigen) and create

@@ -1,7 +1,8 @@
 /*
  * Amber Electric → the `price` block of the data contract.
  *
- * Credentials: AMBER_API_TOKEN (secret) and AMBER_SITE_ID (var or secret).
+ * Credentials: AMBER_API_TOKEN (secret). AMBER_SITE_ID is optional: when it
+ * is unset the Worker asks Amber for your sites and uses the active one.
  * Both are read from the Cloudflare environment and never leave the Worker.
  */
 import { str, num } from "./env.js";
@@ -33,10 +34,23 @@ export function cheapestWindow(intervals, slots = 4) {
   return best;
 }
 
+let discoveredSite = null; // per isolate
+
+async function findSite(token, fetchJson) {
+  if (discoveredSite) return discoveredSite;
+  const sites = await fetchJson(`${API}/sites`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+  });
+  if (!Array.isArray(sites) || !sites.length) throw new Error("no sites on this Amber account");
+  const site = sites.find((s) => s.status === "active") || sites[0];
+  discoveredSite = site.id;
+  return discoveredSite;
+}
+
 export async function getPrice(env, fetchJson) {
   const token = str(env, "AMBER_API_TOKEN");
-  const siteId = str(env, "AMBER_SITE_ID");
-  if (!token || !siteId) return null;
+  if (!token) return null;
+  const siteId = str(env, "AMBER_SITE_ID") || (await findSite(token, fetchJson));
 
   const next = num(env, "AMBER_FORECAST_INTERVALS", 16);
   const url = `${API}/sites/${encodeURIComponent(siteId)}/prices/current?next=${next}&resolution=30`;
