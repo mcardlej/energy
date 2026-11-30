@@ -2,246 +2,213 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="description" content="Live view of home solar, battery, grid and EV charging, with Amber wholesale pricing.">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0a0e1a">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Live view of home solar, battery, grid and EV charging, with Amber pricing.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0f1a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f5f9" media="(prefers-color-scheme: light)">
 <meta name="robots" content="noindex, nofollow">
+
+<!-- iOS home screen app -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Energy">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+
 <title>Home Energy</title>
-
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0e1a'/%3E%3Cpath d='M18 4 L9 18 h6 l-2 10 l10 -15 h-6 z' fill='%23f6bd3b'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0e1a'/%3E%3Cpath d='M18 4 L9 18 h6 l-2 10 l10 -15 h-6 z' fill='%23f6bd3b'/%3E%3C/svg%3E">
-
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-phase="loading">
-<div class="wrap">
 
-  <header>
-    <div class="brand">
-      <h1>Home Energy</h1>
-      <span class="pill" id="demoPill" hidden>Sample data</span>
-    </div>
-    <div class="head-right">
-      <span class="clock" id="clock" aria-label="Current time"></span>
-      <button class="refresh" id="refreshBtn" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-        Refresh
-      </button>
-    </div>
-  </header>
+<div class="ptr" id="ptr" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+</div>
 
-  <!-- Connection / freshness problems surface here -->
+<header class="top">
+  <div class="top-text">
+    <h1>Home Energy</h1>
+    <div class="top-sub"><span class="live-dot" id="liveDot"></span><span id="topStatus">Connecting</span><span class="pill" id="demoPill" hidden>Sample</span></div>
+  </div>
+  <button class="icon-btn" id="refreshBtn" type="button" aria-label="Refresh">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+  </button>
+</header>
+
+<main class="wrap">
+
   <div class="banner" id="banner" role="status" hidden>
     <svg class="b-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
-    <div>
+    <div class="b-text">
       <div class="b-title" id="bannerTitle"></div>
       <div class="b-detail" id="bannerDetail"></div>
     </div>
     <button class="b-retry" id="bannerRetry" type="button">Retry</button>
   </div>
 
-  <!-- Amber price -->
-  <section class="amber" id="amberCard" aria-label="Electricity price">
-    <div class="amber-mark">
-      <span class="eyebrow" id="priceEyebrow">Amber · buy price now</span>
-      <span class="amber-desc"><span class="dot"></span><span class="skel" id="priceDescriptor">—</span></span>
+  <!-- Price hero -->
+  <section class="card price" id="amberCard" aria-label="Electricity price">
+    <div class="price-top">
+      <span class="eyebrow">Buy price now</span>
+      <span class="chip"><span class="dot"></span><span id="priceDescriptor">Loading</span></span>
     </div>
-    <div class="amber-figures">
-      <div class="fig">
-        <div class="label">Buy</div>
-        <div class="val skel"><span id="priceBuy">—</span> <small id="priceBuyUnit">c/kWh</small></div>
-      </div>
-      <div class="fig">
-        <div class="label">Feed in</div>
-        <div class="val skel"><span id="priceFeedIn">—</span> <small id="priceFeedInUnit">c/kWh</small></div>
-      </div>
-      <div class="fig">
-        <div class="label">Grid renewables</div>
-        <div class="val skel"><span id="priceRenewables">—</span> <small>%</small></div>
-      </div>
-    </div>
-    <div class="forecast">
-      <div class="label">Cheapest window ahead</div>
-      <div class="window skel" id="priceForecast">—</div>
+    <div class="price-big"><span class="skel" id="priceBuy">0.0</span><small id="priceBuyUnit">c/kWh</small></div>
+    <p class="summary" id="summary">Fetching the latest readings.</p>
+    <div class="price-row">
+      <div><div class="label">Feed in</div><div class="v"><span id="priceFeedIn">—</span> <small id="priceFeedInUnit">c/kWh</small></div></div>
+      <div><div class="label">Renewables</div><div class="v"><span id="priceRenewables">—</span><small>%</small></div></div>
+      <div><div class="label">Cheapest 2 hr</div><div class="v" id="priceForecast">—</div></div>
     </div>
   </section>
 
-  <div class="grid">
-    <!-- Energy flow hero -->
-    <section class="card flow-card" aria-label="Live energy flow">
-      <div class="card-head">
-        <span class="card-title">Live flow</span>
-        <span class="fresh" id="flowFresh"></span>
-      </div>
-      <div class="flow-wrap">
-        <svg class="flow" viewBox="0 0 400 400" role="img" aria-labelledby="flowDesc">
-          <title id="flowDesc">Energy flow diagram</title>
+  <!-- Forecast chart -->
+  <section class="card" id="forecastCard" aria-label="Price forecast" hidden>
+    <div class="card-head">
+      <span class="card-title">Next hours</span>
+      <span class="fresh" id="forecastRange"></span>
+    </div>
+    <div class="chart" id="forecastChart" role="img" aria-label="Price forecast chart"></div>
+  </section>
 
-          <!-- wires -->
-          <line class="wire" id="wireSolar" x1="200" y1="95"  x2="200" y2="165" stroke="var(--solar)"/>
-          <line class="wire" id="wireBatt"  x1="200" y1="235" x2="200" y2="305" stroke="var(--battery)"/>
-          <line class="wire" id="wireGrid"  x1="165" y1="200" x2="95"  y2="200" stroke="var(--grid-out)"/>
-          <line class="wire" id="wireCar"   x1="235" y1="200" x2="305" y2="200" stroke="var(--car)"/>
+  <!-- Energy flow -->
+  <section class="card flow-card" aria-label="Live energy flow">
+    <div class="card-head">
+      <span class="card-title">Live flow</span>
+      <span class="fresh" id="flowFresh"></span>
+    </div>
+    <svg class="flow" viewBox="0 0 400 330" role="img" aria-labelledby="flowDesc">
+      <title id="flowDesc">Energy flow diagram</title>
+      <line class="wire" id="wireSolar" x1="200" y1="88"  x2="200" y2="128" stroke="var(--solar)"/>
+      <line class="wire" id="wireBatt"  x1="200" y1="202" x2="200" y2="242" stroke="var(--battery)"/>
+      <line class="wire" id="wireGrid"  x1="163" y1="165" x2="103" y2="165" stroke="var(--grid-out)"/>
+      <line class="wire" id="wireCar"   x1="237" y1="165" x2="297" y2="165" stroke="var(--car)"/>
 
-          <!-- flowing dots: three per wire, staggered -->
-          <g id="dotsSolar" style="--dx:0px; --dy:70px">
-            <circle class="flowdot" data-lead="true" cx="200" cy="95" fill="var(--solar)" style="--delay:0s"/>
-            <circle class="flowdot" cx="200" cy="95" fill="var(--solar)" style="--delay:-0.7s"/>
-            <circle class="flowdot" cx="200" cy="95" fill="var(--solar)" style="--delay:-1.4s"/>
-          </g>
-          <g id="dotsBatt" style="--dx:0px; --dy:70px">
-            <circle class="flowdot" data-lead="true" cx="200" cy="235" fill="var(--battery)" style="--delay:0s"/>
-            <circle class="flowdot" cx="200" cy="235" fill="var(--battery)" style="--delay:-0.7s"/>
-            <circle class="flowdot" cx="200" cy="235" fill="var(--battery)" style="--delay:-1.4s"/>
-          </g>
-          <g id="dotsGrid" style="--dx:-70px; --dy:0px">
-            <circle class="flowdot" data-lead="true" cx="165" cy="200" fill="var(--grid-out)" style="--delay:0s"/>
-            <circle class="flowdot" cx="165" cy="200" fill="var(--grid-out)" style="--delay:-0.7s"/>
-            <circle class="flowdot" cx="165" cy="200" fill="var(--grid-out)" style="--delay:-1.4s"/>
-          </g>
-          <g id="dotsCar" style="--dx:70px; --dy:0px">
-            <circle class="flowdot" data-lead="true" cx="235" cy="200" fill="var(--car)" style="--delay:0s"/>
-            <circle class="flowdot" cx="235" cy="200" fill="var(--car)" style="--delay:-0.7s"/>
-            <circle class="flowdot" cx="235" cy="200" fill="var(--car)" style="--delay:-1.4s"/>
-          </g>
+      <g id="dotsSolar" style="--dx:0px; --dy:40px">
+        <circle class="flowdot" cx="200" cy="88" fill="var(--solar)" style="--delay:0s"/>
+        <circle class="flowdot" cx="200" cy="88" fill="var(--solar)" style="--delay:-0.7s"/>
+        <circle class="flowdot" cx="200" cy="88" fill="var(--solar)" style="--delay:-1.4s"/>
+      </g>
+      <g id="dotsBatt" style="--dx:0px; --dy:40px">
+        <circle class="flowdot" cx="200" cy="202" fill="var(--battery)" style="--delay:0s"/>
+        <circle class="flowdot" cx="200" cy="202" fill="var(--battery)" style="--delay:-0.7s"/>
+        <circle class="flowdot" cx="200" cy="202" fill="var(--battery)" style="--delay:-1.4s"/>
+      </g>
+      <g id="dotsGrid" style="--dx:-60px; --dy:0px">
+        <circle class="flowdot" cx="163" cy="165" fill="var(--grid-out)" style="--delay:0s"/>
+        <circle class="flowdot" cx="163" cy="165" fill="var(--grid-out)" style="--delay:-0.7s"/>
+        <circle class="flowdot" cx="163" cy="165" fill="var(--grid-out)" style="--delay:-1.4s"/>
+      </g>
+      <g id="dotsCar" style="--dx:60px; --dy:0px">
+        <circle class="flowdot" cx="237" cy="165" fill="var(--car)" style="--delay:0s"/>
+        <circle class="flowdot" cx="237" cy="165" fill="var(--car)" style="--delay:-0.7s"/>
+        <circle class="flowdot" cx="237" cy="165" fill="var(--car)" style="--delay:-1.4s"/>
+      </g>
 
-          <!-- Solar node -->
-          <g class="node" id="nodeSolar" transform="translate(200,60)">
-            <circle class="node-circle" r="34"/>
-            <g stroke="var(--solar)" stroke-width="2.2" stroke-linecap="round">
-              <circle r="9" fill="none"/>
-              <line x1="0" y1="-15" x2="0" y2="-19"/><line x1="0" y1="15" x2="0" y2="19"/>
-              <line x1="-15" y1="0" x2="-19" y2="0"/><line x1="15" y1="0" x2="19" y2="0"/>
-              <line x1="-11" y1="-11" x2="-14" y2="-14"/><line x1="11" y1="11" x2="14" y2="14"/>
-              <line x1="11" y1="-11" x2="14" y2="-14"/><line x1="-11" y1="11" x2="-14" y2="14"/>
-            </g>
-            <text class="node-label" x="46" y="-4">Solar</text>
-            <text class="node-val" id="flowSolar" x="46" y="14" fill="var(--solar)">—</text>
-          </g>
+      <g class="node" id="nodeSolar" transform="translate(200,52)">
+        <circle class="node-circle" r="34"/>
+        <g stroke="var(--solar)" stroke-width="2.4" stroke-linecap="round">
+          <circle r="9" fill="none"/>
+          <line x1="0" y1="-15" x2="0" y2="-19"/><line x1="0" y1="15" x2="0" y2="19"/>
+          <line x1="-15" y1="0" x2="-19" y2="0"/><line x1="15" y1="0" x2="19" y2="0"/>
+          <line x1="-11" y1="-11" x2="-14" y2="-14"/><line x1="11" y1="11" x2="14" y2="14"/>
+          <line x1="11" y1="-11" x2="14" y2="-14"/><line x1="-11" y1="11" x2="-14" y2="14"/>
+        </g>
+        <text class="node-label" x="46" y="-6">Solar</text>
+        <text class="node-val" id="flowSolar" x="46" y="16" fill="var(--solar)">—</text>
+      </g>
 
-          <!-- House node (centre) -->
-          <g class="node" transform="translate(200,200)">
-            <circle class="node-circle" r="40" fill="var(--surface)" stroke="var(--line-strong)"/>
-            <path d="M -15 4 L 0 -13 L 15 4 L 15 16 L -15 16 Z" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round"/>
-            <text class="node-label" id="flowHome" x="0" y="34" text-anchor="middle">Home</text>
-          </g>
+      <g class="node" transform="translate(200,165)">
+        <circle class="node-circle home" r="38"/>
+        <path d="M -15 4 L 0 -13 L 15 4 L 15 16 L -15 16 Z" fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linejoin="round"/>
+      </g>
+      <text class="node-label" x="150" y="112" text-anchor="end">Home</text>
+      <text class="node-val" id="flowHome" x="150" y="134" text-anchor="end" fill="var(--ink)">—</text>
 
-          <!-- Battery node -->
-          <g class="node" id="nodeBatt" transform="translate(200,340)">
-            <circle class="node-circle" r="34"/>
-            <g stroke="var(--battery)" stroke-width="2.2">
-              <rect x="-13" y="-9" width="24" height="18" rx="3" fill="none"/>
-              <rect x="11" y="-4" width="3.5" height="8" rx="1.5" fill="var(--battery)" stroke="none"/>
-              <rect id="battFillIcon" x="-10" y="-6" width="13" height="12" rx="1.5" fill="var(--battery)" stroke="none"/>
-            </g>
-            <text class="node-label" x="46" y="-4">Battery</text>
-            <text class="node-val" id="flowBattery" x="46" y="14" fill="var(--battery)">—</text>
-          </g>
+      <g class="node" id="nodeBatt" transform="translate(200,278)">
+        <circle class="node-circle" r="34"/>
+        <g stroke="var(--battery)" stroke-width="2.4">
+          <rect x="-13" y="-9" width="24" height="18" rx="3" fill="none"/>
+          <rect x="11" y="-4" width="3.5" height="8" rx="1.5" fill="var(--battery)" stroke="none"/>
+          <rect x="-10" y="-6" width="13" height="12" rx="1.5" fill="var(--battery)" stroke="none"/>
+        </g>
+        <text class="node-label" x="46" y="-6">Battery</text>
+        <text class="node-val" id="flowBattery" x="46" y="16" fill="var(--battery)">—</text>
+      </g>
 
-          <!-- Grid node -->
-          <g class="node" id="nodeGrid" transform="translate(60,200)">
-            <circle class="node-circle" r="34"/>
-            <path id="gridBolt" d="M 2 -14 L -6 2 L 0 2 L -2 14 L 7 -3 L 1 -3 Z" fill="var(--grid-out)" stroke="none"/>
-            <text class="node-label" id="flowGridLabel" x="0" y="46" text-anchor="middle">Grid</text>
-            <text class="node-val" id="flowGrid" x="0" y="-42" text-anchor="middle" fill="var(--grid-out)">—</text>
-          </g>
+      <g class="node" id="nodeGrid" transform="translate(66,165)">
+        <circle class="node-circle" r="34"/>
+        <path id="gridBolt" d="M 2 -14 L -6 2 L 0 2 L -2 14 L 7 -3 L 1 -3 Z" fill="var(--grid-out)" stroke="none"/>
+        <text class="node-label" id="flowGridLabel" x="0" y="56" text-anchor="middle">Grid</text>
+        <text class="node-val" id="flowGrid" x="0" y="78" text-anchor="middle" fill="var(--grid-out)">—</text>
+      </g>
 
-          <!-- Car node -->
-          <g class="node" id="nodeCar" transform="translate(340,200)">
-            <circle class="node-circle" r="34"/>
-            <path d="M -15 3 L -11 -6 L 11 -6 L 15 3 L 15 8 L -15 8 Z" fill="none" stroke="var(--car)" stroke-width="2" stroke-linejoin="round"/>
-            <circle cx="-8" cy="9" r="3" fill="var(--car)"/><circle cx="8" cy="9" r="3" fill="var(--car)"/>
-            <text class="node-label" id="flowCar" x="0" y="46" text-anchor="middle">Car</text>
-          </g>
+      <g class="node" id="nodeCar" transform="translate(334,165)">
+        <circle class="node-circle" r="34"/>
+        <path d="M -15 3 L -11 -6 L 11 -6 L 15 3 L 15 8 L -15 8 Z" fill="none" stroke="var(--car)" stroke-width="2.2" stroke-linejoin="round"/>
+        <circle cx="-8" cy="9" r="3" fill="var(--car)"/><circle cx="8" cy="9" r="3" fill="var(--car)"/>
+        <text class="node-label" x="0" y="56" text-anchor="middle">Car</text>
+        <text class="node-val" id="flowCar" x="0" y="78" text-anchor="middle" fill="var(--car)">—</text>
+      </g>
+    </svg>
+  </section>
+
+  <!-- Battery -->
+  <section class="card" aria-label="Home battery">
+    <div class="card-head">
+      <span class="card-title">Battery</span>
+      <span class="fresh" id="battFresh"></span>
+    </div>
+    <div class="batt-body">
+      <div class="ring">
+        <svg viewBox="0 0 118 118" aria-hidden="true">
+          <circle class="ring-track" cx="59" cy="59" r="50"/>
+          <circle class="ring-fill" id="ringFill" cx="59" cy="59" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
         </svg>
+        <div class="ring-center">
+          <div class="soc"><span id="battSoc">—</span><small>%</small></div>
+          <div class="cap" id="battCap">—</div>
+        </div>
       </div>
-      <div class="legend">
-        <span><i style="background:var(--solar)"></i>Solar</span>
-        <span><i style="background:var(--battery)"></i>Battery charge</span>
-        <span><i style="background:var(--grid-out)"></i>Export</span>
-        <span><i style="background:var(--grid-in)"></i>Import</span>
-        <span><i style="background:var(--car)"></i>Car</span>
-      </div>
-    </section>
+      <dl class="batt-stats">
+        <div><dt>Status</dt><dd id="battStatus">—</dd></div>
+        <div><dt>Power</dt><dd id="battPower">—</dd></div>
+        <div><dt id="battEtaLabel">Full in</dt><dd id="battEta">—</dd></div>
+      </dl>
+    </div>
+    <button class="mode-row" id="modeOpen" type="button" aria-haspopup="dialog">
+      <span class="mode-row-text">
+        <span class="label" id="modeLabel">Operating mode</span>
+        <span class="mode-current" id="modeCurrent">—</span>
+      </span>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </button>
+  </section>
 
-    <div class="col-right">
-      <!-- Battery + mode -->
-      <section class="card" aria-label="Home battery">
-        <div class="card-head">
-          <span class="card-title">Battery</span>
-          <span class="fresh" id="battFresh"></span>
-        </div>
-        <div class="batt-body">
-          <div class="ring">
-            <svg width="118" height="118" viewBox="0 0 118 118" aria-hidden="true">
-              <circle class="ring-track" cx="59" cy="59" r="50"/>
-              <circle class="ring-fill" id="ringFill" cx="59" cy="59" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
-            </svg>
-            <div class="ring-center">
-              <div class="soc"><span class="skel" id="battSoc">—</span><small>%</small></div>
-              <div class="cap skel" id="battCap">—</div>
-            </div>
-          </div>
-          <div class="batt-stats">
-            <div class="bstat">
-              <div class="label">Status</div>
-              <div class="v skel" id="battStatus">—</div>
-            </div>
-            <div class="bstat">
-              <div class="label">Power</div>
-              <div class="v skel" id="battPower">—</div>
-            </div>
-            <div class="bstat">
-              <div class="label" id="battEtaLabel">Full in approx</div>
-              <div class="v skel" id="battEta">—</div>
-            </div>
-          </div>
-        </div>
-        <div class="mode-label" id="modeLabel">Operating mode</div>
-        <div class="segmented" id="modeGroup" role="group" aria-label="Battery operating mode"></div>
-      </section>
+  <!-- Vehicle -->
+  <section class="card" id="vehicleCard" aria-label="Vehicle" hidden>
+    <div class="card-head">
+      <span class="card-title" id="carTitle">Vehicle</span>
+      <span class="fresh" id="carFresh"></span>
+    </div>
+    <div class="ps-figrow">
+      <span class="ps-soc" id="carSoc">—</span>
+      <span class="ps-range" id="carRange"></span>
+    </div>
+    <div class="ps-track"><div class="ps-fill" id="carFill"></div></div>
+    <div class="ps-status" id="carStatus"><span class="s-dot"></span><span id="carStatusText">—</span></div>
+  </section>
 
-      <!-- Vehicle -->
-      <section class="card" id="vehicleCard" aria-label="Vehicle">
-        <div class="card-head ps-head">
-          <span class="card-title" id="carTitle">Vehicle</span>
-          <span class="ro" id="carReadOnly" hidden>Read only</span>
-        </div>
-        <div class="ps-body">
-          <div class="ps-bar-wrap">
-            <div class="ps-figrow">
-              <span class="ps-soc"><span class="skel" id="carSoc">—</span></span>
-              <span class="ps-range skel" id="carRange">—</span>
-            </div>
-            <div class="ps-track"><div class="ps-fill" id="carFill"></div></div>
-            <div class="ps-status" id="carStatus"><span class="s-dot"></span><span class="skel" id="carStatusText">—</span></div>
-          </div>
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <!-- Today totals -->
-  <section class="stat-strip" aria-label="Totals today">
-    <div class="tstat">
-      <div class="label"><i style="background:var(--solar)"></i>Solar today</div>
-      <div class="v skel"><span id="todaySolar">—</span> <small>kWh</small></div>
-    </div>
-    <div class="tstat">
-      <div class="label"><i style="background:var(--grid-out)"></i>Exported</div>
-      <div class="v skel"><span id="todayExported">—</span> <small>kWh</small></div>
-    </div>
-    <div class="tstat">
-      <div class="label"><i style="background:var(--grid-in)"></i>Imported</div>
-      <div class="v skel"><span id="todayImported">—</span> <small>kWh</small></div>
-    </div>
-    <div class="tstat">
-      <div class="label"><i style="background:var(--ink-mute)"></i>Home use</div>
-      <div class="v skel"><span id="todayConsumed">—</span> <small>kWh</small></div>
+  <!-- Today -->
+  <section class="card" id="todayCard" aria-label="Totals today">
+    <div class="card-head"><span class="card-title">Today</span></div>
+    <div class="today">
+      <div><div class="label"><i style="background:var(--solar)"></i>Solar</div><div class="v"><span id="todaySolar">—</span> <small>kWh</small></div></div>
+      <div><div class="label"><i style="background:var(--ink-mute)"></i>Home use</div><div class="v"><span id="todayConsumed">—</span> <small>kWh</small></div></div>
+      <div><div class="label"><i style="background:var(--grid-out)"></i>Exported</div><div class="v"><span id="todayExported">—</span> <small>kWh</small></div></div>
+      <div><div class="label"><i style="background:var(--grid-in)"></i>Imported</div><div class="v"><span id="todayImported">—</span> <small>kWh</small></div></div>
     </div>
   </section>
 
@@ -249,8 +216,19 @@
     <div class="sources" id="sources"></div>
     <div id="footNote"></div>
   </footer>
+</main>
 
-</div>
+<!-- Mode picker: bottom sheet with a confirm step -->
+<dialog class="sheet" id="modeSheet" aria-labelledby="sheetTitle">
+  <div class="sheet-grip" aria-hidden="true"></div>
+  <h2 id="sheetTitle">Battery mode</h2>
+  <p class="sheet-note" id="sheetNote">This changes how your inverter runs.</p>
+  <div class="sheet-options" id="modeGroup" role="radiogroup" aria-label="Battery operating mode"></div>
+  <div class="sheet-actions">
+    <button class="btn ghost" id="sheetCancel" type="button">Cancel</button>
+    <button class="btn primary" id="sheetConfirm" type="button" disabled>Switch</button>
+  </div>
+</dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="sr-only" id="liveRegion" role="status" aria-live="polite"></div>

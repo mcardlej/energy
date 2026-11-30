@@ -75,40 +75,37 @@ function base(env) {
 }
 
 /**
- * Fetch several entity states in one go. Unknown/unavailable states become
- * null rather than an error — the page renders "—" around holes by design.
+ * Fetch every entity state in a single request and keep the ones we need.
+ * One round trip through the tunnel instead of one per sensor. Unknown or
+ * unavailable states become null rather than an error; the page renders a
+ * dash around holes by design.
  */
 async function states(env, fetchJson, ids) {
-  const unique = [...new Set(ids.filter(Boolean))];
-  const results = await Promise.all(
-    unique.map(async (id) => {
-      try {
-        const s = await fetchJson(`${base(env)}/api/states/${encodeURIComponent(id)}`, {
-          headers: headers(env),
-        });
-        const raw = s && s.state;
-        return [id, {
-          raw: raw ?? null,
-          value: raw === "unavailable" || raw === "unknown" || raw === undefined
-            ? null
-            : Number(raw),
-          options: (s && s.attributes && s.attributes.options) || null,
-          updatedAt: (s && s.last_updated) || null,
-        }];
-      } catch (e) {
-        console.warn(`ENERGY: ${id}: ${e.message}`);
-        return [id, null];
-      }
-    })
-  );
-  return Object.fromEntries(results);
+  const wanted = new Set(ids.filter(Boolean));
+  const all = await fetchJson(`${base(env)}/api/states`, { headers: headers(env) });
+  if (!Array.isArray(all)) throw new Error("unexpected /api/states response");
+  const out = {};
+  for (const s of all) {
+    if (!s || !wanted.has(s.entity_id)) continue;
+    const raw = s.state;
+    out[s.entity_id] = {
+      raw: raw ?? null,
+      value: raw === "unavailable" || raw === "unknown" || raw === undefined ? null : Number(raw),
+      options: (s.attributes && s.attributes.options) || null,
+      // last_reported moves on every report, even when the value is
+      // unchanged; last_updated would make a steady sensor look stale.
+      updatedAt: s.last_reported || s.last_updated || null,
+    };
+  }
+  for (const id of wanted) if (!(id in out)) console.warn(`ENERGY: ${id}: not found in Home Assistant`);
+  return out;
 }
 
 const val = (m, id) => (m[id] && Number.isFinite(m[id].value) ? m[id].value : null);
 const at = (m, id) => (m[id] ? m[id].updatedAt : null);
 const on = (m, id) => (m[id] ? m[id].raw === "on" || m[id].raw === "true" : null);
 
-/** Newest of a set of timestamps, so a block's age reflects its stalest input. */
+/** Newest of a set of timestamps: the last time any input in the block reported. */
 function newest(list) {
   const t = list.filter(Boolean).map((x) => Date.parse(x)).filter(Number.isFinite);
   return t.length ? new Date(Math.max(...t)).toISOString() : new Date().toISOString();
@@ -196,6 +193,8 @@ export async function setMode(env, fetchJson, modeId) {
   });
 
   // Report what the inverter actually settled on, not what was asked for.
+  // Give Home Assistant a moment to read the register back first.
+  await new Promise((r) => setTimeout(r, 1500));
   const after = await states(env, fetchJson, [E.modeSelect]);
   const raw = after[E.modeSelect] ? after[E.modeSelect].raw : null;
   return Object.keys(options).find((id) => options[id] === raw) ?? modeId;

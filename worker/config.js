@@ -11,7 +11,7 @@
  * appear here. Never read AMBER_API_TOKEN, HA_TOKEN or any other credential
  * into this object — they stay server-side in the Worker.
  */
-import { str, num, bool, json, isDemo, writesAllowed } from "./env.js";
+import { str, num, bool, json, isDemo, writesAllowed, sources } from "./env.js";
 
 const DEFAULT_STALE = { site: 300, battery: 300, price: 900, vehicle: 5400 };
 
@@ -32,7 +32,12 @@ export function buildConfig(env) {
     refreshSeconds: num(env, "REFRESH_SECONDS", 30),
     requestTimeoutMs: num(env, "REQUEST_TIMEOUT_MS", 10000),
 
-    staleAfterSeconds: json(env, "STALE_AFTER_SECONDS", DEFAULT_STALE),
+    // The Sigen cloud API is polled every five minutes, so allow for that
+    // before calling telemetry stale when it is the only telemetry source.
+    staleAfterSeconds: json(env, "STALE_AFTER_SECONDS",
+      sources(env).sigen && !sources(env).ha
+        ? { ...DEFAULT_STALE, site: 720, battery: 720 }
+        : DEFAULT_STALE),
 
     // Buttons are disabled unless the Worker would actually accept a write,
     // so the UI can never offer a control that is going to 403.

@@ -14,6 +14,12 @@
 AMBER_API_TOKEN=psk_00000000000000000000000000000000
 AMBER_SITE_ID=01ABCDEFGHIJKLMNOPQRSTUVWX
 
+# Sigenergy cloud OpenAPI (read only, direct; no Home Assistant needed).
+SIGEN_APP_KEY=
+SIGEN_APP_SECRET=
+# SIGEN_SYSTEM_ID=
+# SIGEN_REGION=aus
+
 # Public hostname of the Cloudflare Tunnel in front of Home Assistant.
 HA_BASE_URL=https://ha.example.com
 HA_TOKEN=eyJhbGciOi...

@@ -60,6 +60,17 @@ export async function getPrice(env, fetchJson) {
   // once against the Amber app.
   const feedSign = num(env, "AMBER_FEED_IN_SIGN", -1) >= 0 ? 1 : -1;
 
+  // The next few hours, current interval first, for the forecast chart.
+  const series = intervals
+    .filter((i) => i.channelType === "general" && (i.type === "CurrentInterval" || i.type === "ForecastInterval"))
+    .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))
+    .map((i) => ({
+      start: i.startTime,
+      end: i.endTime,
+      perKwh: Number(Number(i.perKwh).toFixed(1)),
+      descriptor: i.descriptor ?? null,
+    }));
+
   return {
     descriptor: general.descriptor ?? null,
     buy: Number(general.perKwh),
@@ -67,7 +78,11 @@ export async function getPrice(env, fetchJson) {
     renewables: general.renewables ?? null,
     spike: Boolean(general.spikeStatus && general.spikeStatus !== "none"),
     forecast: cheapestWindow(intervals, num(env, "AMBER_FORECAST_SLOTS", 4)),
-    updatedAt: general.startTime || new Date().toISOString(),
+    series,
+    // When we fetched it, not when the 30 minute interval began: the interval
+    // start can be nearly half an hour old and would trip the stale banner.
+    updatedAt: new Date().toISOString(),
+    intervalStart: general.startTime || null,
     source: "amber",
   };
 }

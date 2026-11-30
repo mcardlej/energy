@@ -19,6 +19,8 @@ configured a single token.
 - [Running it](#running-it)
 - [Architecture](#architecture)
 - [The data contract](#the-data-contract)
+- [Quick start: live data direct from the source](#quick-start-live-data-direct-from-the-source)
+- [Install on iPhone](#install-on-iphone)
 - [Getting real data in](#getting-real-data-in)
   - [Amber Electric (prices)](#1-amber-electric-prices)
   - [Sigenergy (solar, battery, grid)](#2-sigenergy-solar-battery-grid)
@@ -239,6 +241,67 @@ request is in flight. Return the mode the inverter actually ended up in, not the
 one that was requested.
 
 ---
+
+## Quick start: live data direct from the source
+
+No Home Assistant and no home server needed. The Worker calls each vendor's
+cloud API itself.
+
+| Source | How | What you get | Freshness |
+|---|---|---|---|
+| Amber | Official API, token from the Amber app | Price, feed in, renewables, 8 hour forecast | Every 90 s |
+| Sigenergy | Official cloud OpenAPI (app key and secret) | Solar, home load, grid, battery power and charge | Every 5 min (API rate limit) |
+| Polestar | No official API | Not available direct; see Home Assistant below | |
+
+1. **Amber.** In the Amber app: *Settings, Developer, Generate API token*. Then
+   find your site ID:
+
+   ```bash
+   curl -H "Authorization: Bearer psk_YOUR_TOKEN" https://api.amber.com.au/v1/sites
+   ```
+
+   In Cloudflare, *Workers & Pages, home-energy, Settings, Variables and
+   Secrets*, add `AMBER_API_TOKEN` and `AMBER_SITE_ID` as **Secret**.
+
+2. **Sigenergy.** Register on the Sigenergy developer portal (ask your
+   installer or Sigenergy support if you cannot find it in mySigen) and create
+   an application. Sigenergy reviews applications by hand, which can take a few
+   days. **Leave "Use in VPP dispatch" set to No**: Yes switches the inverter
+   into VPP mode and locks out its own modes. Once approved, add
+   `SIGEN_APP_KEY` and `SIGEN_APP_SECRET` as **Secret**. Optional settings:
+   `SIGEN_SYSTEM_ID` (otherwise the first system is used), `SIGEN_REGION`
+   (`aus` by default; `apac`, `eu`, `us`, `cn`), `BATTERY_CAPACITY_KWH` if the
+   API does not report it, and `BATTERY_RESERVE_PERCENT` for the "empty in"
+   estimate.
+
+3. **Check the signs once.** Open the dashboard while the sun is up. If it says
+   importing when the Sigen app says exporting, set `SIGEN_GRID_SIGN=-1`; if the
+   battery shows charging while it discharges, set `SIGEN_BATTERY_SIGN=-1`.
+
+4. **Lock it down** with Cloudflare Access before you share the link (see
+   [Locking it down](#locking-it-down)).
+
+Sample data switches off automatically as soon as any source is configured.
+Any source that fails is listed in a banner and the rest keeps working.
+
+The Sigenergy cloud path is **read only** and five minutes behind. The
+endpoint details come from community documentation rather than a published
+Sigenergy spec, so if login fails check the banner message first: an account
+or region error usually means `SIGEN_REGION` is wrong. For live, second by
+second readings, battery mode control and the car, add Home Assistant
+(below). When both are configured, Home Assistant is used for telemetry.
+
+## Install on iPhone
+
+1. Open the dashboard URL in **Safari** and sign in through Cloudflare Access.
+2. Tap *Share*, then *Add to Home Screen*.
+3. Open it from the home screen. It runs full screen with its own icon, follows
+   the phone's light or dark setting, refreshes when you open it or pull down,
+   and shows the last reading with its age when you have no signal.
+
+A home screen app keeps its own cookies, separate from Safari, so you sign in
+to Access once more inside the app. Set the Access application's session
+duration to a long value (one month, say) to avoid frequent sign ins.
 
 ## Getting real data in
 
@@ -719,16 +782,13 @@ in the front end — a token there would be a published credential.
 
 The Worker sets a strict Content-Security-Policy (`default-src 'self'`, no
 `unsafe-inline`), `X-Content-Type-Options: nosniff` and
-`Referrer-Policy: no-referrer` on every response. The only external origins are
-Google Fonts; if you would rather not depend on them — worthwhile for a
-dashboard that should work during an internet outage — download the three
-families into `public/fonts/`, replace the `<link>` in `public/index.html` with local
-`@font-face` rules, and tighten the CSP in `worker/index.js` to `'self'`. The
-CSS already falls back to system fonts, so a blocked font request degrades
-rather than breaks.
+`Referrer-Policy: no-referrer` on every response. There are no external origins: the page
+uses the system font, so the CSP is `'self'` throughout. Battery mode writes
+are also refused unless the request comes from the dashboard's own origin.
 
-For a wall tablet, also consider: `display: standalone` via a web manifest,
-kiosk mode in the browser, and the fact that `REFRESH_SECONDS` of 30 on a 24/7
+The page ships a web manifest and service worker, so it installs as a
+standalone app on phones and tablets. For a wall tablet, also consider kiosk
+mode in the browser, and the fact that `REFRESH_SECONDS` of 30 on a 24/7
 screen is ~2,900 requests a day against the Worker's cache, not upstream. That
 is comfortably inside the Workers free tier.
 
@@ -774,7 +834,8 @@ is comfortably inside the Workers free tier.
 | Mode buttons disabled | Demo mode, `ALLOW_WRITES` not set to `true`, `READ_ONLY` set to `true`, or an unmapped mode entity. |
 | A setting you added in the dashboard reverted after deploying | `keep_vars = true` is missing from `wrangler.toml` — Wrangler clears all vars on deploy without it. Secrets are unaffected. |
 | Prices stop updating, backend log shows 429 | Amber rate limit. Increase the upstream cache; the page's poll interval is not the problem. |
-| Everything works, fonts look wrong | Google Fonts unreachable. Harmless — system fallbacks. Self-host to fix permanently. |
+| iPhone app still shows the old version after a deploy | Close the app fully and reopen it; the service worker updates on the next launch. Bump `VERSION` in `public/sw.js` when you change page files. |
+| Banner says `sigen cloud: login: code …` | Wrong key or secret, application not yet approved, or wrong `SIGEN_REGION`. |
 
 Useful checks:
 
