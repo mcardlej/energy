@@ -31,7 +31,7 @@
 <header class="top">
   <div class="top-text">
     <h1>Home Energy</h1>
-    <div class="top-sub"><span class="live-dot" id="liveDot"></span><span id="topStatus">Connecting</span><span class="pill" id="demoPill" hidden>Sample</span></div>
+    <div class="top-sub"><span class="live-dot"></span><span id="topStatus">Connecting</span><span class="pill" id="demoPill" hidden>Sample</span></div>
   </div>
   <button class="icon-btn" id="refreshBtn" type="button" aria-label="Refresh">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
@@ -49,122 +49,78 @@
     <button class="b-retry" id="bannerRetry" type="button">Retry</button>
   </div>
 
-  <!-- Price hero -->
-  <section class="card price" id="amberCard" aria-label="Electricity price">
-    <div class="price-top">
-      <span class="eyebrow">Buy price now</span>
+  <!-- NOW: price, what it means for you right now, battery -->
+  <section class="card now" id="amberCard" aria-label="Right now">
+    <div class="card-head">
+      <span class="card-title">Now</span>
       <span class="chip"><span class="dot"></span><span id="priceDescriptor">Loading</span></span>
     </div>
-    <div class="price-big"><span class="skel" id="priceBuy">0.0</span><small id="priceBuyUnit">c/kWh</small></div>
-    <p class="summary" id="summary">Fetching the latest readings.</p>
-    <div class="rate" id="liveRate" hidden><span class="rate-dot"></span><span id="liveRateText"></span></div>
-    <div class="price-row">
-      <div><div class="label">Feed in</div><div class="v"><span id="priceFeedIn">—</span> <small id="priceFeedInUnit">c/kWh</small></div></div>
-      <div><div class="label">Renewables</div><div class="v"><span id="priceRenewables">—</span><small>%</small></div></div>
-      <div><div class="label">Cheapest 2 hr</div><div class="v" id="priceForecast">—</div></div>
+    <div class="now-main">
+      <div class="price-big"><span class="skel" id="priceBuy">0.0</span><small id="priceBuyUnit">c/kWh</small></div>
+      <div class="rate" id="liveRate" hidden><span class="rate-dot"></span><span id="liveRateText"></span></div>
     </div>
+    <p class="summary" id="summary">Fetching the latest readings.</p>
+    <div class="stats">
+      <div class="stat"><div class="label">Feed in</div><div class="v"><span id="priceFeedIn">—</span><small id="priceFeedInUnit">c/kWh</small></div></div>
+      <div class="stat"><div class="label">Renewables</div><div class="v"><span id="priceRenewables">—</span><small>%</small></div></div>
+      <div class="stat batt">
+        <div class="label">Battery</div>
+        <div class="v"><span id="battSoc">—</span><small>%</small></div>
+        <div class="bar"><div class="bar-fill" id="battBar"></div></div>
+        <div class="stat-sub" id="battSub">—</div>
+      </div>
+    </div>
+    <button class="mode-row" id="modeOpen" type="button" aria-haspopup="dialog" hidden>
+      <span class="mode-row-text"><span class="label" id="modeLabel">Operating mode</span><span class="mode-current" id="modeCurrent">—</span></span>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </button>
   </section>
 
-  <!-- Forecast chart -->
+  <!-- POWER FLOW: live ribbon diagram -->
+  <section class="card flow-card" aria-label="Power flow">
+    <div class="card-head">
+      <span class="card-title">Power flow</span>
+      <span class="fresh" id="flowFresh"></span>
+    </div>
+    <div class="sankey-cols" aria-hidden="true"><span>From</span><span>To</span></div>
+    <div class="sankey" id="sankey" role="img" aria-label="Power flow"></div>
+    <p class="flow-foot" id="flowFoot"></p>
+  </section>
+
+  <!-- TODAY: earnings, energy, day chart -->
+  <section class="card today-card" id="todayCard" aria-label="Today" hidden>
+    <div class="card-head">
+      <span class="card-title">Today</span>
+      <span class="fresh" id="todayFresh"></span>
+    </div>
+    <div class="money" id="todayMoney" hidden>
+      <div class="label" id="todayNetLabel">Net from the grid</div>
+      <div class="money-big" id="todayNet">—</div>
+      <div class="money-sub"><span class="earn" id="todayEarned">—</span><span class="spend" id="todaySpent">—</span></div>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="label"><i style="background:var(--solar)"></i>Solar</div><div class="v"><span id="todaySolar">—</span><small>kWh</small></div></div>
+      <div class="tile"><div class="label"><i style="background:var(--ink-mute)"></i>Home use</div><div class="v"><span id="todayConsumed">—</span><small>kWh</small></div></div>
+      <div class="tile"><div class="label"><i style="background:var(--grid-out)"></i>Exported</div><div class="v"><span id="todayExported">—</span><small>kWh</small></div></div>
+      <div class="tile"><div class="label"><i style="background:var(--grid-in)"></i>Imported</div><div class="v"><span id="todayImported">—</span><small>kWh</small></div></div>
+      <div class="tile"><div class="label"><i style="background:var(--battery)"></i>Self powered</div><div class="v"><span id="todaySelf">—</span><small>%</small></div></div>
+      <div class="tile"><div class="label"><i style="background:var(--battery)"></i>Battery in / out</div><div class="v"><span id="todayBatt">—</span><small>kWh</small></div></div>
+    </div>
+    <div class="chart day" id="dayChart" role="img" aria-label="Solar and home use today"></div>
+    <div class="legend" id="dayLegend" hidden><span><i style="background:var(--solar)"></i>Solar</span><span><i style="background:var(--ink)"></i>Home use</span></div>
+  </section>
+
+  <!-- NEXT HOURS: forecast -->
   <section class="card" id="forecastCard" aria-label="Price forecast" hidden>
     <div class="card-head">
       <span class="card-title">Next hours</span>
       <span class="fresh" id="forecastRange"></span>
     </div>
     <div class="chart" id="forecastChart" role="img" aria-label="Price forecast chart"></div>
+    <div class="forecast-foot">Cheapest 2 hours: <strong id="priceForecast">—</strong></div>
   </section>
 
-  <!-- Energy flow: Sigen app style. Lines run from source to sink; dashes
-       move in the direction of flow and thicken with power. -->
-  <section class="card flow-card" aria-label="Live energy flow">
-    <div class="card-head">
-      <span class="card-title">Power flow</span>
-      <span class="fresh" id="flowFresh"></span>
-    </div>
-    <svg class="flow" id="flowSvg" viewBox="0 0 360 330" role="img" aria-labelledby="flowDesc">
-      <title id="flowDesc">Energy flow</title>
-      <path class="wire" id="wireSolar" d="M180 82 V129" stroke="var(--solar)"/>
-      <path class="wire" id="wireBatt"  d="M180 201 V248" stroke="var(--battery)"/>
-      <path class="wire" id="wireGrid"  d="M82 165 H144" stroke="var(--grid-in)"/>
-      <path class="wire" id="wireCar"   d="M216 165 H278" stroke="var(--car)"/>
-
-      <g class="node" id="nodeSolar" transform="translate(180,52)">
-        <circle class="node-ring" r="30" stroke="var(--solar)"/>
-        <g stroke="var(--solar)" stroke-width="2.4" stroke-linecap="round" fill="none"><circle r="8"/><path d="M0-14v-3M0 14v3M-14 0h-3M14 0h3M-10-10l-2-2M10 10l2 2M10-10l2-2M-10 10l-2 2"/></g>
-        <text class="n-label" x="42" y="-8">Solar</text>
-        <text class="n-val" id="flowSolar" x="42" y="14" fill="var(--solar)">—</text>
-        <text class="n-sub" id="flowSolarSub" x="42" y="31"></text>
-      </g>
-
-      <g class="node" transform="translate(180,165)">
-        <circle class="node-ring home" r="36"/>
-        <path d="M-15 4 L0-12 L15 4 V17 H-15 Z" fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linejoin="round"/>
-      </g>
-      <text class="n-label" x="222" y="112">Home</text>
-      <text class="n-val" id="flowHome" x="222" y="134" fill="var(--ink)">—</text>
-
-      <g class="node" id="nodeBatt" transform="translate(180,278)">
-        <circle class="node-ring" r="30" stroke="var(--battery)"/>
-        <rect x="-13" y="-8" width="24" height="16" rx="3" fill="none" stroke="var(--battery)" stroke-width="2.2"/>
-        <rect x="11.5" y="-3.5" width="3" height="7" rx="1.2" fill="var(--battery)"/>
-        <rect id="battIconFill" x="-10.5" y="-5.5" width="10" height="11" rx="1.5" fill="var(--battery)"/>
-        <text class="n-label" x="42" y="-8"><tspan>Battery </tspan><tspan id="flowBattSoc" class="n-soc">—</tspan></text>
-        <text class="n-val" id="flowBattery" x="42" y="14" fill="var(--battery)">—</text>
-        <text class="n-sub" id="flowBattSub" x="42" y="31"></text>
-      </g>
-
-      <g class="node" id="nodeGrid" transform="translate(52,165)">
-        <circle class="node-ring" id="gridRing" r="30" stroke="var(--grid-in)"/>
-        <path id="gridBolt" d="M2-13 L-6 2 H0 L-2 13 L7-3 H1 Z" fill="var(--grid-in)"/>
-        <text class="n-label" x="0" y="50" text-anchor="middle">Grid</text>
-        <text class="n-val" id="flowGrid" x="0" y="72" text-anchor="middle">—</text>
-        <text class="n-sub" id="flowGridSub" x="0" y="89" text-anchor="middle"></text>
-      </g>
-
-      <g class="node" id="nodeCar" transform="translate(308,165)">
-        <circle class="node-ring" r="30" stroke="var(--car)"/>
-        <path d="M-15 3 L-11-6 H11 L15 3 V8 H-15 Z" fill="none" stroke="var(--car)" stroke-width="2.2" stroke-linejoin="round"/>
-        <circle cx="-8" cy="9" r="3" fill="var(--car)"/><circle cx="8" cy="9" r="3" fill="var(--car)"/>
-        <text class="n-label" x="0" y="50" text-anchor="middle">Car</text>
-        <text class="n-val" id="flowCar" x="0" y="72" text-anchor="middle" fill="var(--car)">—</text>
-        <text class="n-sub" x="0" y="89" text-anchor="middle">Charging</text>
-      </g>
-    </svg>
-  </section>
-
-  <!-- Battery -->
-  <section class="card" aria-label="Home battery">
-    <div class="card-head">
-      <span class="card-title">Battery</span>
-      <span class="fresh" id="battFresh"></span>
-    </div>
-    <div class="batt-body">
-      <div class="ring">
-        <svg viewBox="0 0 118 118" aria-hidden="true">
-          <circle class="ring-track" cx="59" cy="59" r="50"/>
-          <circle class="ring-fill" id="ringFill" cx="59" cy="59" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
-        </svg>
-        <div class="ring-center">
-          <div class="soc"><span id="battSoc">—</span><small>%</small></div>
-          <div class="cap" id="battCap">—</div>
-        </div>
-      </div>
-      <dl class="batt-stats">
-        <div><dt>Status</dt><dd id="battStatus">—</dd></div>
-        <div><dt>Power</dt><dd id="battPower">—</dd></div>
-        <div><dt id="battEtaLabel">Full in</dt><dd id="battEta">—</dd></div>
-      </dl>
-    </div>
-    <button class="mode-row" id="modeOpen" type="button" aria-haspopup="dialog">
-      <span class="mode-row-text">
-        <span class="label" id="modeLabel">Operating mode</span>
-        <span class="mode-current" id="modeCurrent">—</span>
-      </span>
-      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-    </button>
-  </section>
-
-  <!-- Vehicle -->
+  <!-- Vehicle (Home Assistant only) -->
   <section class="card" id="vehicleCard" aria-label="Vehicle" hidden>
     <div class="card-head">
       <span class="card-title" id="carTitle">Vehicle</span>
@@ -174,19 +130,8 @@
       <span class="ps-soc" id="carSoc">—</span>
       <span class="ps-range" id="carRange"></span>
     </div>
-    <div class="ps-track"><div class="ps-fill" id="carFill"></div></div>
+    <div class="bar car"><div class="bar-fill" id="carFill"></div></div>
     <div class="ps-status" id="carStatus"><span class="s-dot"></span><span id="carStatusText">—</span></div>
-  </section>
-
-  <!-- Today -->
-  <section class="card" id="todayCard" aria-label="Totals today">
-    <div class="card-head"><span class="card-title">Today</span></div>
-    <div class="today">
-      <div><div class="label"><i style="background:var(--solar)"></i>Solar</div><div class="v"><span id="todaySolar">—</span> <small>kWh</small></div></div>
-      <div><div class="label"><i style="background:var(--ink-mute)"></i>Home use</div><div class="v"><span id="todayConsumed">—</span> <small>kWh</small></div></div>
-      <div><div class="label"><i style="background:var(--grid-out)"></i>Exported</div><div class="v"><span id="todayExported">—</span> <small>kWh</small></div></div>
-      <div><div class="label"><i style="background:var(--grid-in)"></i>Imported</div><div class="v"><span id="todayImported">—</span> <small>kWh</small></div></div>
-    </div>
   </section>
 
   <footer>
@@ -195,7 +140,7 @@
   </footer>
 </main>
 
-<!-- Mode picker: bottom sheet with a confirm step -->
+<!-- Mode picker (Home Assistant only): bottom sheet with a confirm step -->
 <dialog class="sheet" id="modeSheet" aria-labelledby="sheetTitle">
   <div class="sheet-grip" aria-hidden="true"></div>
   <h2 id="sheetTitle">Battery mode</h2>

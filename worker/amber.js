@@ -47,6 +47,32 @@ async function findSite(token, fetchJson) {
   return discoveredSite;
 }
 
+/**
+ * Buy and feed in prices for one day (YYYY-MM-DD), 30 minute intervals, for
+ * working out what today's grid use cost and earned.
+ */
+export async function getDayPrices(env, fetchJson, date) {
+  const token = str(env, "AMBER_API_TOKEN");
+  if (!token) return null;
+  const siteId = str(env, "AMBER_SITE_ID") || (await findSite(token, fetchJson));
+  const list = await fetchJson(
+    `${API}/sites/${encodeURIComponent(siteId)}/prices?startDate=${date}&endDate=${date}&resolution=30`,
+    { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } }
+  );
+  if (!Array.isArray(list)) throw new Error("unexpected day prices response");
+  const feedSign = num(env, "AMBER_FEED_IN_SIGN", -1) >= 0 ? 1 : -1;
+  const byStart = new Map();
+  for (const i of list) {
+    const start = Date.parse(i.startTime);
+    if (!Number.isFinite(start)) continue;
+    const row = byStart.get(start) || { start, end: Date.parse(i.endTime), buy: null, feedIn: null };
+    if (i.channelType === "general") row.buy = Number(i.perKwh);
+    if (i.channelType === "feedIn") row.feedIn = feedSign * Number(i.perKwh);
+    byStart.set(start, row);
+  }
+  return [...byStart.values()].sort((a, b) => a.start - b.start);
+}
+
 export async function getPrice(env, fetchJson) {
   const token = str(env, "AMBER_API_TOKEN");
   if (!token) return null;

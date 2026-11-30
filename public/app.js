@@ -250,6 +250,15 @@
       today: {
         solar: num(today.solar), exported: num(today.exported),
         imported: num(today.imported), consumed: num(today.consumed),
+        charged: num(today.charged), discharged: num(today.discharged),
+        selfPowered: num(today.selfPowered),
+        earned: num(today.earned), spent: num(today.spent), net: num(today.net),
+        pricedShare: num(today.pricedShare),
+        dayStart: parseTime(today.dayStart),
+        updatedAt: parseTime(today.updatedAt),
+        series: Array.isArray(today.series) ? today.series.map(function (x) {
+          return { t: parseTime(x.t), solar: num(x.solar), load: num(x.load), grid: num(x.grid), soc: num(x.soc) };
+        }).filter(function (x) { return x.t; }) : [],
       },
     };
   }
@@ -289,7 +298,7 @@
     text($("priceFeedInUnit"), CFG.priceUnit);
     text($("priceRenewables"), p.renewables === null ? "—" : Math.round(p.renewables).toString());
     text($("priceForecast"), p.forecast && p.forecast.start && p.forecast.perKwh !== null
-      ? hourShort.format(p.forecast.start) + " · " + fmt(p.forecast.perKwh) + "c"
+      ? hourFmt.format(p.forecast.start) + " to " + hourFmt.format(p.forecast.end || p.forecast.start) + " · about " + fmt(p.forecast.perKwh) + "c"
       : "—");
     renderChart(p);
   }
@@ -331,7 +340,7 @@
     s.forEach(function (x, i) {
       var y0 = y(Math.max(0, x.perKwh)), y1 = y(Math.min(0, x.perKwh));
       var bar = el("rect", {
-        class: "bar", x: i * bw + 1.5, width: Math.max(1, bw - 3),
+        class: "fbar", x: i * bw + 1.5, width: Math.max(1, bw - 3),
         y: y0, height: Math.max(1.5, y1 - y0),
         fill: tintFor(x.descriptor), opacity: i === 0 ? 1 : 0.7,
       });
@@ -380,102 +389,159 @@
     return out + ".";
   }
 
+  /* ------------------------------------------------------- power flow */
+
+  var COLOURS = {
+    solar: "var(--solar)", battery: "var(--battery)", grid: "var(--grid-in)",
+    home: "var(--ink-mute)", car: "var(--car)", export: "var(--grid-out)",
+  };
+
   /**
-   * Sigen app style flow. Each line runs from source to sink as drawn in the
-   * SVG; --dir reverses the moving dashes when power goes the other way.
+   * Split live power into source to use flows. Solar serves the house first,
+   * then the car, then the battery, then the grid; the battery serves the
+   * house and car before exporting; the grid fills whatever is left.
    */
+  function flows(s) {
+    var batt = s.battery || 0, grid = s.grid || 0;
+    var src = { solar: Math.max(0, s.solar || 0), battery: Math.max(0, -batt), grid: Math.max(0, grid) };
+    var dst = { home: Math.max(0, s.load || 0), car: Math.max(0, s.car || 0), battery: Math.max(0, batt), "export": Math.max(0, -grid) };
+    var rules = [["solar", ["home", "car", "battery", "export"]], ["battery", ["home", "car", "export"]], ["grid", ["home", "car", "battery"]]];
+    var out = [];
+    rules.forEach(function (r) {
+      r[1].forEach(function (to) {
+        var f = Math.min(src[r[0]], dst[to]);
+        if (f > 0.02) { out.push({ from: r[0], to: to, kw: f }); src[r[0]] -= f; dst[to] -= f; }
+      });
+    });
+    return out;
+  }
+
   function renderFlow(s, b) {
-    var solar = s.solar || 0, grid = s.grid || 0, batt = s.battery || 0, car = s.car || 0;
-    var importing = grid > EPS, exporting = grid < -EPS;
-
-    text($("flowSolar"), fmtAbs(s.solar) + " kW");
-    text($("flowSolarSub"), solar > EPS ? "Generating" : "Idle");
-    $("nodeSolar").dataset.active = solar > EPS ? "true" : "false";
-
-    text($("flowHome"), fmtAbs(s.load) + " kW");
-
-    text($("flowBattSoc"), b.soc === null ? "—" : Math.round(b.soc) + "%");
-    text($("flowBattery"), fmtAbs(s.battery) + " kW");
-    text($("flowBattSub"), batt > EPS ? "Charging" : batt < -EPS ? "Discharging" : "Idle");
-    $("nodeBatt").dataset.active = Math.abs(batt) > EPS ? "true" : "false";
-    $("battIconFill").setAttribute("width", (21 * clamp(b.soc || 0, 0, 100) / 100).toFixed(1));
-
-    var gridColour = exporting ? "var(--grid-out)" : "var(--grid-in)";
-    text($("flowGrid"), fmtAbs(s.grid) + " kW");
-    $("flowGrid").setAttribute("fill", Math.abs(grid) > EPS ? gridColour : "var(--ink-faint)");
-    text($("flowGridSub"), importing ? "Importing" : exporting ? "Exporting" : "Balanced");
-    $("gridRing").setAttribute("stroke", gridColour);
-    $("gridBolt").setAttribute("fill", gridColour);
-    $("wireGrid").setAttribute("stroke", gridColour);
-    $("nodeGrid").dataset.active = Math.abs(grid) > EPS ? "true" : "false";
-
-    // The car only appears while it is drawing power.
-    var carOn = car > EPS;
-    $("nodeCar").style.display = carOn ? "" : "none";
-    $("wireCar").style.display = carOn ? "" : "none";
-    text($("flowCar"), fmtAbs(s.car) + " kW");
-
-    setWire("wireSolar", solar > EPS, false, solar);
-    setWire("wireBatt", Math.abs(batt) > EPS, batt < 0, Math.abs(batt));   // drawn home to battery
-    setWire("wireGrid", Math.abs(grid) > EPS, exporting, Math.abs(grid));  // drawn grid to home
-    setWire("wireCar", carOn, false, car);
-
-    text($("flowDesc"),
-      "Solar " + fmtAbs(s.solar) + " kilowatts. Home using " + fmtAbs(s.load) + " kilowatts. Battery " +
-      (b.soc === null ? "" : Math.round(b.soc) + " percent, ") +
-      (batt > EPS ? "charging at " + fmtAbs(batt) : batt < -EPS ? "discharging at " + fmtAbs(batt) : "idle") +
-      " kilowatts. Grid " + (importing ? "importing " : exporting ? "exporting " : "balanced at ") + fmtAbs(grid) + " kilowatts." +
-      (carOn ? " Car charging at " + fmtAbs(car) + " kilowatts." : ""));
-  }
-
-  function setWire(id, active, reversed, kw) {
-    var w = $(id);
-    w.dataset.active = active ? "true" : "false";
-    w.style.setProperty("--dir", reversed ? "reverse" : "normal");
-    w.style.setProperty("--w", (2.5 + Math.min(kw, 8) * 0.45).toFixed(1) + "px");
-    w.style.setProperty("--speed", clamp(1.8 / Math.max(kw, 0.2), 0.35, 1.8).toFixed(2) + "s");
-  }
-
-  /** "Earning 7c/hr" or "Costing $1.24/hr" from live grid power and price. */
-  function renderRate(st) {
-    var el = $("liveRate"), g = st.site.grid, p = st.price;
-    if (g === null || p.buy === null) { el.hidden = true; return; }
-    el.hidden = false;
-    var money = function (c) {
-      c = Math.abs(c);
-      return c >= 100 ? "$" + (c / 100).toFixed(2) : Math.round(c) + "c";
+    var host = $("sankey");
+    var list = flows(s);
+    var soc = b.soc === null ? "" : " " + Math.round(b.soc) + "%";
+    var NAMES = {
+      L: { solar: "Solar", battery: "Battery" + soc, grid: "Grid" },
+      R: { home: "Home", car: "Car", battery: "Battery" + soc, "export": "Grid export" },
     };
+    var W = 360, X1 = 104, X2 = 256, BAR = 8, TOP = 6, AVAIL = 190, GAP = 14;
+
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + (AVAIL + TOP * 2 + 10) });
+    var total = list.reduce(function (a, f) { return a + f.kw; }, 0);
+    if (total < 0.05) {
+      var t = el("text", { class: "idle", x: W / 2, y: 100, "text-anchor": "middle" });
+      t.textContent = "Nothing flowing right now";
+      svg.appendChild(t);
+      host.textContent = ""; host.appendChild(svg);
+      text($("flowFoot"), "");
+      return;
+    }
+
+    function column(side, order) {
+      var nodes = order.map(function (k) {
+        var sum = list.filter(function (f) { return (side === "L" ? f.from : f.to) === k; })
+          .reduce(function (a, f) { return a + f.kw; }, 0);
+        return { key: k, kw: sum };
+      }).filter(function (n) { return n.kw > 0.02; });
+      var scale = (AVAIL - GAP * (nodes.length - 1)) / total;
+      var height = nodes.reduce(function (a, n) { return a + n.kw * scale; }, 0) + GAP * (nodes.length - 1);
+      var y = TOP + (AVAIL - height) / 2;
+      nodes.forEach(function (n) { n.y = y; n.h = Math.max(3, n.kw * scale); n.cursor = y; y += n.h + GAP; });
+      return { nodes: nodes, scale: scale };
+    }
+    var L = column("L", ["solar", "battery", "grid"]);
+    var R = column("R", ["home", "car", "battery", "export"]);
+    var scale = Math.min(L.scale, R.scale);
+    var find = function (col, k) { return col.nodes.find(function (n) { return n.key === k; }); };
+
+    // Ribbons first so nodes and labels sit on top.
+    var mid = (X1 + X2) / 2;
+    list.forEach(function (f) {
+      var a = find(L, f.from), z = find(R, f.to);
+      var w = Math.max(2, f.kw * scale);
+      var y0 = a.cursor, y1 = z.cursor;
+      a.cursor += w; z.cursor += w;
+      var col = f.from === "grid" ? COLOURS.grid : COLOURS[f.from];
+      svg.appendChild(el("path", {
+        class: "ribbon", fill: col,
+        d: "M" + X1 + " " + y0 + " C" + mid + " " + y0 + " " + mid + " " + y1 + " " + X2 + " " + y1 +
+           " L" + X2 + " " + (y1 + w) + " C" + mid + " " + (y1 + w) + " " + mid + " " + (y0 + w) + " " + X1 + " " + (y0 + w) + " Z",
+      }));
+      var c0 = y0 + w / 2, c1 = y1 + w / 2;
+      var stream = el("path", {
+        class: "stream", stroke: col, "stroke-width": Math.min(3, Math.max(1.5, w / 4)).toFixed(1),
+        d: "M" + X1 + " " + c0 + " C" + mid + " " + c0 + " " + mid + " " + c1 + " " + X2 + " " + c1,
+      });
+      stream.style.setProperty("--speed", clamp(2.2 / Math.max(f.kw, 0.25), 0.4, 2.2).toFixed(2) + "s");
+      svg.appendChild(stream);
+      if (w >= 16) {
+        var lbl = el("text", { class: "s-flow", x: mid, y: (c0 + c1) / 2 + 4, "text-anchor": "middle" });
+        lbl.textContent = fmtAbs(f.kw) + " kW";
+        svg.appendChild(lbl);
+      }
+    });
+
+    // Nodes and labels. Labels keep at least 34px apart so small nodes stay readable.
+    function draw(col, side) {
+      var last = -Infinity;
+      col.nodes.forEach(function (n) {
+        var colour = side === "L" && n.key === "grid" ? COLOURS.grid : COLOURS[n.key];
+        svg.appendChild(el("rect", { class: "node", x: side === "L" ? X1 - BAR : X2, y: n.y, width: BAR, height: n.h, fill: colour }));
+        var cy = Math.max(n.y + n.h / 2, last + 34);
+        last = cy;
+        var x = side === "L" ? X1 - BAR - 8 : X2 + BAR + 8;
+        var anchor = side === "L" ? "end" : "start";
+        var name = el("text", { class: "s-name", x: x, y: cy - 4, "text-anchor": anchor });
+        name.textContent = NAMES[side][n.key];
+        var val = el("text", { class: "s-val", x: x, y: cy + 15, "text-anchor": anchor });
+        val.textContent = fmtAbs(n.kw) + " kW";
+        svg.appendChild(name); svg.appendChild(val);
+      });
+    }
+    draw(L, "L"); draw(R, "R");
+
+    host.textContent = "";
+    host.appendChild(svg);
+    host.setAttribute("aria-label", "Power flow: " + list.map(function (f) {
+      return NAMES.L[f.from] + " to " + NAMES.R[f.to] + " " + fmtAbs(f.kw) + " kilowatts";
+    }).join(", "));
+
+    // Self powered right now: share of home and car not met by the grid.
+    var use = list.filter(function (f) { return f.to === "home" || f.to === "car"; })
+      .reduce(function (a, f) { return a + f.kw; }, 0);
+    var fromGrid = list.filter(function (f) { return f.from === "grid" && f.to !== "battery"; })
+      .reduce(function (a, f) { return a + f.kw; }, 0);
+    text($("flowFoot"), use > 0.05 ? "Self powered right now: " + Math.round(clamp(1 - fromGrid / use, 0, 1) * 100) + "%" : "");
+  }
+
+  /** "Earning 9c/hr" or "Costing $1.24/hr" from live grid power and price. */
+  function renderRate(st) {
+    var box = $("liveRate"), g = st.site.grid, p = st.price;
+    if (g === null || p.buy === null) { box.hidden = true; return; }
+    box.hidden = false;
     var cents, what;
-    if (g > EPS) { cents = -g * p.buy; what = "importing " + fmtAbs(g) + " kW at " + fmt(p.buy) + "c"; }
-    else if (g < -EPS && p.feedIn !== null) { cents = -g * p.feedIn; what = "exporting " + fmtAbs(g) + " kW at " + fmt(p.feedIn) + "c"; }
-    else { el.dataset.kind = "none"; text($("liveRateText"), "Grid balanced · nothing to pay"); return; }
-    el.dataset.kind = cents >= 0 ? "earn" : "cost";
+    if (g > EPS) { cents = -g * p.buy; what = "importing " + fmtAbs(g) + " kW"; }
+    else if (g < -EPS && p.feedIn !== null) { cents = -g * p.feedIn; what = "exporting " + fmtAbs(g) + " kW"; }
+    else { box.dataset.kind = "none"; text($("liveRateText"), "Grid balanced"); return; }
+    box.dataset.kind = cents >= 0 ? "earn" : "cost";
     text($("liveRateText"), (cents >= 0 ? "Earning " : "Costing ") + money(cents) + "/hr · " + what);
+  }
+
+  function money(c) {
+    c = Math.abs(c);
+    return c >= 100 ? "$" + (c / 100).toFixed(2) : Math.round(c) + "c";
   }
 
   function renderBattery(b) {
     var soc = b.soc === null ? null : clamp(b.soc, 0, 100);
     text($("battSoc"), soc === null ? "—" : Math.round(soc).toString());
-    text($("battCap"), b.energy !== null && b.capacity !== null
-      ? fmtAbs(b.energy) + " / " + fmtAbs(b.capacity, b.capacity % 1 ? 1 : 0) + " kWh" : "");
-    var C = 2 * Math.PI * 50;
-    $("ringFill").setAttribute("stroke-dashoffset", (C * (1 - (soc || 0) / 100)).toFixed(2));
-
-    var p = b.power, st = $("battStatus");
-    st.classList.remove("charging", "discharging");
-    if (p === null) text(st, "Unknown");
-    else if (p > EPS) { text(st, "Charging"); st.classList.add("charging"); }
-    else if (p < -EPS) { text(st, "Discharging"); st.classList.add("discharging"); }
-    else text(st, "Idle");
-    text($("battPower"), signedFmt(p) + " kW");
-
-    if (p !== null && p < -EPS) {
-      text($("battEtaLabel"), "Empty in");
-      text($("battEta"), duration(b.secondsToEmpty));
-    } else {
-      text($("battEtaLabel"), "Full in");
-      text($("battEta"), soc === 100 ? "Full" : p !== null && p > EPS ? duration(b.secondsToFull) : "—");
-    }
+    $("battBar").style.width = (soc || 0) + "%";
+    var p = b.power, sub;
+    if (p === null) sub = "—";
+    else if (p > EPS) sub = "Charging " + fmtAbs(p) + " kW" + (soc < 100 && b.secondsToFull ? " · full in " + duration(b.secondsToFull) : "");
+    else if (p < -EPS) sub = "Using " + fmtAbs(p) + " kW" + (b.secondsToEmpty ? " · " + duration(b.secondsToEmpty) + " left" : "");
+    else sub = soc === 100 ? "Full" : "Idle";
+    text($("battSub"), sub);
     renderModes(b);
   }
 
@@ -593,14 +659,65 @@
   }
 
   function renderToday(t) {
-    var any = [t.solar, t.exported, t.imported, t.consumed].some(function (x) { return x !== null; });
+    var any = [t.solar, t.exported, t.imported, t.consumed, t.net].some(function (x) { return x !== null; });
     $("todayCard").hidden = !any;
-    [["todaySolar", t.solar], ["todayExported", t.exported], ["todayImported", t.imported], ["todayConsumed", t.consumed]]
-      .forEach(function (x) { $(x[0]).closest(".today > div").hidden = x[1] === null; });
-    text($("todaySolar"), fmtAbs(t.solar));
-    text($("todayExported"), fmtAbs(t.exported));
-    text($("todayImported"), fmtAbs(t.imported));
-    text($("todayConsumed"), fmtAbs(t.consumed));
+    if (!any) return;
+
+    var hasMoney = t.net !== null;
+    $("todayMoney").hidden = !hasMoney;
+    if (hasMoney) {
+      var net = $("todayNet");
+      text(net, (t.net < 0 ? "−" : "") + money(t.net));
+      net.className = "money-big " + (t.net >= 0 ? "pos" : "neg");
+      text($("todayNetLabel"), t.net >= 0 ? "Earned from the grid today" : "Spent on the grid today");
+      text($("todayEarned"), "Export earned " + money(t.earned || 0));
+      text($("todaySpent"), "Import cost " + money(t.spent || 0) +
+        (t.pricedShare !== null && t.pricedShare < 0.95 ? " · some prices missing" : "") + " · excl. supply charge");
+    }
+
+    var set = function (id, v, d) {
+      text($(id), v === null ? "—" : v.toFixed(d === undefined ? 1 : d));
+      $(id).closest(".tile").hidden = v === null;
+    };
+    set("todaySolar", t.solar);
+    set("todayConsumed", t.consumed);
+    set("todayExported", t.exported);
+    set("todayImported", t.imported);
+    set("todaySelf", t.selfPowered, 0);
+    text($("todayBatt"), t.charged === null ? "—" : fmtAbs(t.charged) + " / " + fmtAbs(t.discharged));
+    $("todayBatt").closest(".tile").hidden = t.charged === null;
+    if (t.updatedAt) text($("todayFresh"), relative(t.updatedAt));
+
+    renderDayChart(t);
+  }
+
+  /** Solar (filled) and home use (line) through the day. */
+  function renderDayChart(t) {
+    var host = $("dayChart"), s = t.series;
+    var show = s.length > 3 && t.dayStart;
+    host.hidden = !show; $("dayLegend").hidden = !show;
+    if (!show) return;
+    var W = 340, H = 110, B = 16, DAY = 864e5;
+    var max = Math.max(1, Math.max.apply(null, s.map(function (x) { return Math.max(x.solar || 0, x.load || 0); })));
+    var X = function (ts) { return clamp((ts - t.dayStart) / DAY, 0, 1) * W; };
+    var Y = function (v) { return (H - B) - (v || 0) / max * (H - B - 8); };
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, preserveAspectRatio: "none" });
+    var line = function (key) { return s.map(function (x, i) { return (i ? "L" : "M") + X(x.t).toFixed(1) + " " + Y(x[key]).toFixed(1); }).join(" "); };
+    svg.appendChild(el("path", { d: line("solar") + " L" + X(s[s.length - 1].t).toFixed(1) + " " + (H - B) + " L" + X(s[0].t).toFixed(1) + " " + (H - B) + " Z", fill: "var(--solar)", opacity: 0.25 }));
+    svg.appendChild(el("path", { d: line("solar"), fill: "none", stroke: "var(--solar)", "stroke-width": 1.8, "vector-effect": "non-scaling-stroke" }));
+    svg.appendChild(el("path", { d: line("load"), fill: "none", stroke: "var(--ink)", "stroke-width": 1.5, opacity: 0.8, "vector-effect": "non-scaling-stroke" }));
+    svg.appendChild(el("line", { class: "zero", x1: 0, x2: W, y1: H - B, y2: H - B }));
+    var nx = X(Date.now());
+    svg.appendChild(el("line", { class: "now-line", x1: nx, x2: nx, y1: 0, y2: H - B }));
+    [0, 6, 12, 18].forEach(function (h) {
+      var l = el("text", { class: "axis", x: h / 24 * W + 1, y: H - 3 });
+      l.textContent = h === 0 ? "12am" : h === 12 ? "12pm" : h < 12 ? h + "am" : (h - 12) + "pm";
+      svg.appendChild(l);
+    });
+    var top = el("text", { class: "axis", x: W, y: 8, "text-anchor": "end" });
+    top.textContent = max.toFixed(1) + " kW";
+    svg.appendChild(top);
+    host.textContent = ""; host.appendChild(svg);
   }
 
   function isStale(ts, kind) { return !!ts && Date.now() - ts > STALE[kind] * 1000; }
@@ -614,7 +731,7 @@
       elm.dataset.stale = isStale(ts, kind) ? "true" : "false";
     };
     var hasSite = current.site.solar !== null || current.site.grid !== null;
-    if (hasSite) { mark($("flowFresh"), current.site.updatedAt, "site"); mark($("battFresh"), current.battery.updatedAt, "battery"); }
+    if (hasSite) { mark($("flowFresh"), current.site.updatedAt, "site"); }
     if (current.vehicle.present) mark($("carFresh"), current.vehicle.updatedAt, "vehicle");
 
     var list = [
