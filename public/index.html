@@ -4,16 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Live view of home solar, battery, grid and EV charging, with Amber pricing.">
-<meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#0b0f1a" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f3f5f9" media="(prefers-color-scheme: light)">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f6f8">
 <meta name="robots" content="noindex, nofollow">
 
 <!-- iOS home screen app -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Energy">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -51,13 +50,11 @@
 
   <!-- NOW: price, what it means for you right now, battery -->
   <section class="card now" id="amberCard" aria-label="Right now">
-    <div class="card-head">
-      <span class="card-title">Now</span>
-      <span class="chip"><span class="dot"></span><span id="priceDescriptor">Loading</span></span>
-    </div>
-    <div class="now-main">
-      <div class="price-big"><span class="skel" id="priceBuy">0.0</span><small id="priceBuyUnit">c/kWh</small></div>
-      <div class="rate" id="liveRate" hidden><span class="rate-dot"></span><span id="liveRateText"></span></div>
+    <div class="card-head"><span class="card-title">Now</span></div>
+    <div class="price-big"><span class="skel" id="priceBuy">0.0</span><small id="priceBuyUnit">c/kWh</small></div>
+    <div class="price-meta">
+      <span class="tag" id="priceTag"><span class="dot"></span><span id="priceDescriptor">Loading</span></span>
+      <span class="rate" id="liveRate" hidden><span id="liveRateText"></span></span>
     </div>
     <p class="summary" id="summary">Fetching the latest readings.</p>
     <div class="stats">
@@ -82,7 +79,6 @@
       <span class="card-title">Power flow</span>
       <span class="fresh" id="flowFresh"></span>
     </div>
-    <div class="sankey-cols" aria-hidden="true"><span>From</span><span>To</span></div>
     <div class="sankey" id="sankey" role="img" aria-label="Power flow"></div>
     <p class="flow-foot" id="flowFoot"></p>
   </section>
@@ -99,15 +95,15 @@
       <div class="money-sub"><span class="earn" id="todayEarned">—</span><span class="spend" id="todaySpent">—</span></div>
     </div>
     <div class="tiles">
-      <div class="tile"><div class="label"><i style="background:var(--solar)"></i>Solar</div><div class="v"><span id="todaySolar">—</span><small>kWh</small></div></div>
-      <div class="tile"><div class="label"><i style="background:var(--ink-mute)"></i>Home use</div><div class="v"><span id="todayConsumed">—</span><small>kWh</small></div></div>
-      <div class="tile"><div class="label"><i style="background:var(--grid-out)"></i>Exported</div><div class="v"><span id="todayExported">—</span><small>kWh</small></div></div>
-      <div class="tile"><div class="label"><i style="background:var(--grid-in)"></i>Imported</div><div class="v"><span id="todayImported">—</span><small>kWh</small></div></div>
-      <div class="tile"><div class="label"><i style="background:var(--battery)"></i>Self powered</div><div class="v"><span id="todaySelf">—</span><small>%</small></div></div>
-      <div class="tile"><div class="label"><i style="background:var(--battery)"></i>Battery in / out</div><div class="v"><span id="todayBatt">—</span><small>kWh</small></div></div>
+      <div class="tile"><div class="label"><i class="c-solar"></i>Solar</div><div class="v"><span id="todaySolar">—</span><small>kWh</small></div></div>
+      <div class="tile"><div class="label"><i class="c-home"></i>Home use</div><div class="v"><span id="todayConsumed">—</span><small>kWh</small></div></div>
+      <div class="tile"><div class="label"><i class="c-export"></i>Exported</div><div class="v"><span id="todayExported">—</span><small>kWh</small></div></div>
+      <div class="tile"><div class="label"><i class="c-import"></i>Imported</div><div class="v"><span id="todayImported">—</span><small>kWh</small></div></div>
+      <div class="tile"><div class="label"><i class="c-batt"></i>Self powered</div><div class="v"><span id="todaySelf">—</span><small>%</small></div></div>
+      <div class="tile"><div class="label"><i class="c-batt"></i>Battery in / out</div><div class="v"><span id="todayBatt">—</span><small>kWh</small></div></div>
     </div>
     <div class="chart day" id="dayChart" role="img" aria-label="Solar and home use today"></div>
-    <div class="legend" id="dayLegend" hidden><span><i style="background:var(--solar)"></i>Solar</span><span><i style="background:var(--ink)"></i>Home use</span></div>
+    <div class="legend" id="dayLegend" hidden><span><i class="c-solar"></i>Solar</span><span><i class="c-ink"></i>Home use</span></div>
   </section>
 
   <!-- NEXT HOURS: forecast -->

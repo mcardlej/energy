@@ -2,31 +2,32 @@
    wider screens add columns in the media query at the end. */
 
 :root {
-  --bg: #0b0f1a;
-  --surface: #151c2c;
-  --surface-2: #1c2538;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.16);
-  --ink: #eef1f8;
-  --ink-mute: #98a1b6;
-  --ink-faint: #5f6884;
-  --blur-bg: rgba(11, 15, 26, 0.72);
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f1f3f6;
+  --line: rgba(15, 23, 42, 0.07);
+  --line-strong: rgba(15, 23, 42, 0.14);
+  --ink: #111827;
+  --ink-mute: #6b7280;
+  --ink-faint: #a3a9b6;
+  --blur-bg: rgba(245, 246, 248, 0.82);
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 24px rgba(15, 23, 42, 0.05);
 
-  --solar: #f6bd3b;
-  --battery: #3fd08a;
-  --grid-in: #ff6b6b;
-  --grid-out: #5aa9ff;
-  --car: #b98bff;
-  --warn: #fb923c;
-  --danger: #f43f5e;
-  --accent: #5aa9ff;
+  --solar: #e0a00e;
+  --battery: #16a34a;
+  --grid-in: #e5484d;
+  --grid-out: #2f7fe0;
+  --car: #8b5cf6;
+  --warn: #ea8a1a;
+  --danger: #e11d48;
+  --accent: #2f7fe0;
 
-  --amber-extremely_low: #22d3ee;
-  --amber-very_low: #34d399;
-  --amber-low: #a3e635;
-  --amber-neutral: #fbbf24;
-  --amber-high: #fb923c;
-  --amber-spike: #f43f5e;
+  --amber-extremely_low: #0891b2;
+  --amber-very_low: #059669;
+  --amber-low: #65a30d;
+  --amber-neutral: #d99a0b;
+  --amber-high: #ea580c;
+  --amber-spike: #e11d48;
 
   --radius: 20px;
   --gutter: 16px;
@@ -39,29 +40,7 @@
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
-  color-scheme: dark;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: #f3f5f9;
-    --surface: #ffffff;
-    --surface-2: #eef1f6;
-    --line: rgba(15, 23, 42, 0.08);
-    --line-strong: rgba(15, 23, 42, 0.16);
-    --ink: #0f172a;
-    --ink-mute: #5b6478;
-    --ink-faint: #9aa3b5;
-    --blur-bg: rgba(243, 245, 249, 0.78);
-    --solar: #d99a0b;
-    --battery: #16a364;
-    --grid-in: #e5484d;
-    --grid-out: #2f7fe0;
-    --car: #8b5cf6;
-    --amber-low: #65a30d;
-    --amber-neutral: #d99a0b;
-    color-scheme: light;
-  }
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -98,7 +77,6 @@ button { font: inherit; color: inherit; }
   background: var(--blur-bg);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
-  border-bottom: 1px solid var(--line);
 }
 .top h1 {
   margin: 0; font-family: var(--font-display);
@@ -147,9 +125,9 @@ body[data-stale="true"] .live-dot { background: var(--warn); }
 
 .card {
   background: var(--surface);
-  border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 16px;
+  box-shadow: var(--shadow);
+  padding: 18px;
   min-width: 0;
 }
 .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
@@ -195,48 +173,33 @@ body[data-phase="loading"] .skel { color: transparent; background: var(--surface
 .bar-fill { height: 100%; width: 0; background: var(--battery); border-radius: 4px; transition: width 0.8s ease; }
 .bar.car .bar-fill { background: var(--car); }
 @media (prefers-reduced-motion: reduce) { .bar-fill { transition: none; } }
+.c-solar { background: var(--solar); } .c-home { background: var(--ink-mute); } .c-ink { background: var(--ink); }
+.c-export { background: var(--grid-out); } .c-import { background: var(--grid-in); } .c-batt { background: var(--battery); }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-mute); margin-top: 6px; }
 .legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 
 /* --------------------------------------------------------------------- now */
 
-.now {
-  --tint: var(--amber-neutral);
-  background:
-    radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 60%),
-    var(--surface);
-  border-color: color-mix(in srgb, var(--tint) 28%, var(--line));
-}
-.chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
-  background: color-mix(in srgb, var(--tint) 18%, transparent); color: var(--tint);
-}
-.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.now-main { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 14px; }
+.now .card-head { margin-bottom: 4px; }
 .price-big {
   font-family: var(--font-display);
-  font-size: 60px; font-weight: 700; letter-spacing: -0.035em; line-height: 1;
+  font-size: 56px; font-weight: 700; letter-spacing: -0.04em; line-height: 1;
 }
-.price-big small { font-size: 17px; letter-spacing: 0; }
-.summary { margin: 12px 0 14px; font-size: 15px; opacity: 0.88; }
-
-.rate {
-  display: inline-flex; align-items: center; gap: 8px; margin-bottom: 6px;
-  padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 600;
-  background: var(--surface-2); color: var(--ink-mute);
-}
-.rate-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint); }
-.rate[data-kind="earn"] { color: var(--battery); background: color-mix(in srgb, var(--battery) 14%, transparent); }
-.rate[data-kind="earn"] .rate-dot { background: var(--battery); }
-.rate[data-kind="cost"] { color: var(--grid-in); background: color-mix(in srgb, var(--grid-in) 14%, transparent); }
-.rate[data-kind="cost"] .rate-dot { background: var(--grid-in); }
+.price-big small { font-size: 16px; letter-spacing: 0; font-weight: 500; }
+.price-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 10px; font-size: 14px; font-weight: 600; }
+.tag { --tint: var(--amber-neutral); display: inline-flex; align-items: center; gap: 7px; color: var(--tint); }
+.tag .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.rate { color: var(--ink-mute); }
+.rate[data-kind="earn"] { color: var(--battery); }
+.rate[data-kind="cost"] { color: var(--grid-in); }
+.summary { margin: 10px 0 16px; font-size: 14px; color: var(--ink-mute); }
 
 .stats {
   display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 12px;
   padding-top: 14px; border-top: 1px solid var(--line);
 }
-.stat-sub { font-size: 12px; color: var(--ink-mute); margin-top: 4px; }
+.stat-sub { font-size: 12px; color: var(--ink-mute); margin-top: 6px; line-height: 1.45; }
+.stat-sub span { display: block; white-space: nowrap; }
 
 .mode-row {
   width: 100%; margin-top: 14px; min-height: 52px;
@@ -271,7 +234,7 @@ body[data-phase="loading"] .skel { color: transparent; background: var(--surface
 
 /* ------------------------------------------------------------------- today */
 
-.money { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.money { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
 .money-big { font-family: var(--font-display); font-size: 40px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
 .money-big.pos { color: var(--battery); }
 .money-big.neg { color: var(--grid-in); }
@@ -333,7 +296,7 @@ body[data-phase="loading"] .skel { color: transparent; background: var(--surface
 footer { font-size: 12px; color: var(--ink-faint); display: grid; gap: 6px; text-align: center; }
 .sources {
   display: grid; text-align: left; font-size: 13px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 4px 14px;
+  background: var(--surface); box-shadow: var(--shadow); border-radius: 16px; padding: 4px 16px;
 }
 .conn { display: grid; grid-template-columns: 10px auto 1fr; align-items: center; gap: 10px; padding: 9px 0; }
 .conn + .conn { border-top: 1px solid var(--line); }
@@ -369,21 +332,20 @@ footer { font-size: 12px; color: var(--ink-faint); display: grid; gap: 6px; text
   :root { --gutter: 24px; }
   /* Cards interlock so both columns end level: Now and Today on the left,
      Power flow and Next hours on the right, each stretched to fill its area. */
+  /* Cards interlock so both columns end level: Now and Today on the left,
+     Power flow and Next hours on the right, each stretched to fill. Rows are
+     explicit so nothing auto places into a hidden banner's empty row. */
   .wrap {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas:
-      "banner banner"
-      "now    flow"
-      "today  flow"
-      "today  next";
     gap: 16px; max-width: 1080px; align-items: stretch;
   }
-  .banner { grid-area: banner; }
-  .now { grid-area: now; }
-  .flow-card { grid-area: flow; }
-  .today-card { grid-area: today; }
-  #forecastCard { grid-area: next; }
-  #vehicleCard, footer { grid-column: 1 / -1; }
+  .banner { grid-column: 1 / -1; grid-row: 1; }
+  .now { grid-column: 1; grid-row: 2; }
+  .flow-card { grid-column: 2; grid-row: 2 / 4; }
+  .today-card { grid-column: 1; grid-row: 3 / 5; }
+  #forecastCard { grid-column: 2; grid-row: 4; }
+  #vehicleCard { grid-column: 1 / -1; grid-row: 5; }
+  footer { grid-column: 1 / -1; grid-row: 6; }
   .card { display: flex; flex-direction: column; }
   .card[hidden] { display: none; }
   .now .stats { margin-top: auto; }
