@@ -16,10 +16,16 @@ export function solcastSites(env) {
   return (str(env, "SOLCAST_SITE_IDS", "") || "").split(/[\s,]+/).filter(Boolean);
 }
 
-/** Cache lifetime: 8 refreshes a day, shared by all sites. */
+/**
+ * Cache lifetime. The free plan allows about 10 calls a day; one call per
+ * site per day is kept for estimated actuals (calibration) and one spare, so
+ * forecasts get floor((9 - sites) / sites) refreshes a day: every 3 hours
+ * for one site, 8 hours for two.
+ */
 export function solcastTtlMs(env) {
   const sites = Math.max(1, solcastSites(env).length);
-  return Math.ceil((24 * sites) / 8) * 3600 * 1000;
+  const refreshes = Math.max(1, Math.floor((9 - sites) / sites));
+  return Math.ceil(24 / refreshes) * 3600 * 1000;
 }
 
 async function sharedCache(key, ttlMs, fn) {
@@ -70,9 +76,54 @@ export async function getSolarForecast(env, fetchJson) {
   });
 }
 
+/**
+ * Solcast's estimate of what the system produced over the past week, summed
+ * per local day (kWh). One call per site, cached for a day.
+ */
+export async function getEstimatedActuals(env, fetchJson, tz, localDate) {
+  const key = str(env, "SOLCAST_API_KEY");
+  const sites = solcastSites(env);
+  if (!key || !sites.length) return null;
+  return sharedCache(`actuals:${sites.join(",")}:${localDate(tz)}`, 24 * 3600 * 1000, async () => {
+    const days = {};
+    for (const id of sites) {
+      const res = await fetchJson(
+        `${API}/rooftop_sites/${encodeURIComponent(id)}/estimated_actuals?format=json&hours=168`,
+        { headers: { Authorization: `Bearer ${key}`, Accept: "application/json" } }
+      );
+      for (const a of (res && res.estimated_actuals) || []) {
+        const end = Date.parse(a.period_end);
+        if (!Number.isFinite(end)) continue;
+        const mins = Number((String(a.period || "PT30M").match(/(\d+)M/) || [])[1]) || 30;
+        const day = localDate(tz, end - mins * 60000);
+        days[day] = (days[day] || 0) + (Number(a.pv_estimate) || 0) * mins / 60;
+      }
+    }
+    return days;
+  });
+}
+
+/**
+ * Calibration: real output (Sigen, kWh per day) over Solcast's estimate for
+ * the same complete days. Days under 2 kWh estimated are ignored; the
+ * factor is clamped to 0.5 to 1.5 and needs at least 2 days.
+ */
+export function calibrationFactor(estimated, actual, today) {
+  if (!estimated || !actual) return null;
+  let est = 0, act = 0, n = 0;
+  for (const [day, e] of Object.entries(estimated)) {
+    if (day >= today || !(e >= 2) || !(actual[day] > 0)) continue;
+    est += e; act += actual[day]; n++;
+  }
+  if (n < 2 || est <= 0) return null;
+  return { factor: Number(Math.min(1.5, Math.max(0.5, act / est)).toFixed(3)), days: n };
+}
+
 /** Remaining today and tomorrow (kWh) in `tz`, plus the series. */
-export function summariseForecast(fc, tz, localDate) {
+export function summariseForecast(fc, tz, localDate, calib) {
   if (!fc || !fc.series.length) return null;
+  const k = calib ? calib.factor : 1;
+  fc = { ...fc, series: fc.series.map((s) => ({ ...s, kw: Number((s.kw * k).toFixed(2)), p10: s.p10 * k, p90: s.p90 * k })) };
   const now = Date.now();
   const today = localDate(tz, now), tomorrow = localDate(tz, now + 864e5);
   let rest = 0, tom = 0, tom10 = 0, tom90 = 0;
@@ -88,5 +139,6 @@ export function summariseForecast(fc, tz, localDate) {
     restOfToday: r(rest), tomorrow: r(tom), tomorrowLow: r(tom10), tomorrowHigh: r(tom90),
     series: fc.series.filter((s) => Date.parse(s.end) > now),
     updatedAt: fc.fetchedAt, source: "solcast",
+    calibration: calib || null,
   };
 }

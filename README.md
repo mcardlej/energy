@@ -326,9 +326,24 @@ directory setting and the latest deployment's build log.
 3. In Cloudflare add `SOLCAST_API_KEY` (**Secret**) and `SOLCAST_SITE_IDS`
    (**Text**, comma separated if more than one), then redeploy.
 
-The free plan allows about 10 requests a day, so the forecast refreshes at
-most 8 times a day across all sites (every 3 hours for one site, 6 hours for
-two), shared through Cloudflare's cache.
+The free plan allows about 10 requests a day. One request per site per day
+fetches Solcast's estimate of the past week, and the rest refresh the
+forecast: every 3 hours for one site, every 8 hours for two. Results are
+shared through Cloudflare's cache.
+
+**Self correcting.** When Sigen is connected, the forecast is scaled by how
+your system actually performed against Solcast's estimate over the past days
+this month (at least 2 days; clamped to 50% to 150%). Hover the solar line to
+see the factor. Turn it off with `SOLCAST_CALIBRATE=off`.
+
+## Fixed charges
+
+Add these **Text** settings to include fixed costs in Today and Yesterday:
+
+| Setting | Example | Meaning |
+|---|---|---|
+| `SUPPLY_CHARGE_CENTS_PER_DAY` | `120.5` | Network daily supply charge, cents per day incl. GST |
+| `AMBER_FEE_DOLLARS_PER_MONTH` | `25` | Amber membership fee, dollars per month |
 
 ## Install on iPhone
 

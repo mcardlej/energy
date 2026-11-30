@@ -17,9 +17,9 @@ import { num, str, isDemo, sources, writesAllowed } from "./env.js";
 import { configResponse } from "./config.js";
 import { getPrice, getDayPrices, getDayUsage } from "./amber.js";
 import { getTelemetry, setMode, modeOptions } from "./homeassistant.js";
-import { getSigenTelemetry, getSigenDay, getSigenDevices, getSigenCar } from "./sigen.js";
+import { getSigenTelemetry, getSigenDay, getSigenDevices, getSigenCar, getSigenMonth } from "./sigen.js";
 import { buildToday, buildCar, localDate, timeZone, zonedToUtc } from "./today.js";
-import { getSolarForecast, summariseForecast } from "./solcast.js";
+import { getSolarForecast, summariseForecast, getEstimatedActuals, calibrationFactor } from "./solcast.js";
 
 /* ----------------------------------------------------------------- caching */
 
@@ -133,6 +133,14 @@ async function buildSnapshot(env) {
         : null,
     ]);
     if (today) today.car = buildCar(car, dayPrices);
+
+    // Fixed charges (cents per day): network supply charge plus Amber's
+    // membership fee spread over the month. Both optional settings.
+    const fixed = num(env, "SUPPLY_CHARGE_CENTS_PER_DAY", 0) + (num(env, "AMBER_FEE_DOLLARS_PER_MONTH", 0) * 100 * 12) / 365;
+    if (fixed > 0) {
+      if (today) today.fixed = Number(fixed.toFixed(1));
+      if (usage) { usage.fixed = Number(fixed.toFixed(1)); usage.netAfterFixed = Number((usage.net - fixed).toFixed(1)); }
+    }
     extras.health = devices;
     extras.yesterday = usage;
   }
@@ -140,8 +148,25 @@ async function buildSnapshot(env) {
   // Solar forecast (Solcast), independent of the other sources.
   let solar = null;
   if (available.solcast) {
+    const tz = timeZone(env);
     const fc = await settle("solcast", () => getSolarForecast(env, fetchJson));
-    solar = summariseForecast(fc, timeZone(env), localDate);
+    // Self correcting: compare Solcast's estimate of past days with what
+    // Sigen actually recorded. Quiet on failure; the raw forecast is used.
+    let calib = null;
+    if (available.sigen && str(env, "SOLCAST_CALIBRATE", "on") !== "off") {
+      try {
+        const today = localDate(tz);
+        const yesterday = localDate(tz, Date.now() - 864e5);
+        const [est, act] = await Promise.all([
+          getEstimatedActuals(env, fetchJson, tz, localDate),
+          cached(`sigen:month:${yesterday}`, 6 * 3600 * 1000, () => getSigenMonth(env, fetchJson, yesterday)),
+        ]);
+        calib = calibrationFactor(est, act, today);
+      } catch (e) {
+        console.warn(`ENERGY: solar calibration: ${e.message}`);
+      }
+    }
+    solar = summariseForecast(fc, tz, localDate, calib);
   }
 
   const readOnly = !writesAllowed(env);

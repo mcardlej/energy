@@ -8,7 +8,7 @@
  *
  * Bump VERSION when the shell files change to drop old caches.
  */
-const VERSION = "energy-v13";
+const VERSION = "energy-v14";
 const SHELL = [
   "./", "index.html", "styles.css", "app.js", "config.js",
   "manifest.webmanifest", "icons/apple-touch-icon.png", "icons/icon-192.png",
