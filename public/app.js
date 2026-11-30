@@ -18,7 +18,7 @@
     demoPath: "mock/state.json",
     refreshSeconds: 30,
     requestTimeoutMs: 10000,
-    staleAfterSeconds: { site: 300, battery: 300, price: 900, vehicle: 5400 },
+    staleAfterSeconds: { site: 300, battery: 300, price: 900, vehicle: 5400, forecast: 43200 },
     readOnly: false,
     locale: null,
     timeZone: null,
@@ -214,6 +214,13 @@
         estimated: !!raw.yesterday.estimated,
       } : null,
       health: Array.isArray(raw.health) ? raw.health : null,
+      solar: raw.solar && Array.isArray(raw.solar.series) ? {
+        restOfToday: num(raw.solar.restOfToday), tomorrow: num(raw.solar.tomorrow),
+        tomorrowLow: num(raw.solar.tomorrowLow), tomorrowHigh: num(raw.solar.tomorrowHigh),
+        updatedAt: parseTime(raw.solar.updatedAt),
+        series: raw.solar.series.map(function (x) { return { start: parseTime(x.start), end: parseTime(x.end), kw: num(x.kw) }; })
+          .filter(function (x) { return x.start && x.kw !== null; }),
+      } : null,
       offline: !!raw.__offline,
       errors: Array.isArray(raw.errors) ? raw.errors : [],
       price: {
@@ -317,6 +324,18 @@
       ? hourFmt.format(p.forecast.start) + " to " + hourFmt.format(p.forecast.end || p.forecast.start) + " · about " + fmt(p.forecast.perKwh) + "c"
       : "—");
     renderChart(p);
+    renderSolar(current && current.solar);
+  }
+
+  function renderSolar(sol) {
+    var line = $("solarLine");
+    line.hidden = !sol || sol.tomorrow === null;
+    if (line.hidden) return;
+    var parts = [];
+    if (sol.restOfToday > 0.1) parts.push(fmtAbs(sol.restOfToday) + " kWh more today");
+    parts.push(fmtAbs(sol.tomorrow) + " kWh tomorrow" +
+      (sol.tomorrowLow !== null && sol.tomorrowHigh !== null ? " (" + fmtAbs(sol.tomorrowLow, 0) + " to " + fmtAbs(sol.tomorrowHigh, 0) + ")" : ""));
+    text($("solarText"), "Solar forecast: " + parts.join(" · "));
   }
 
   var SVGNS = "http://www.w3.org/2000/svg";
@@ -353,6 +372,25 @@
       }
     }
     svg.appendChild(el("line", { class: "zero", x1: 0, x2: W, y1: y(0), y2: y(0) }));
+
+    // Solar forecast as a soft curve behind the bars, on its own kW scale.
+    var sol = current && current.solar;
+    var t0 = s[0].start, t1 = s[s.length - 1].end || s[s.length - 1].start;
+    if (sol && t1 > t0) {
+      var pts = sol.series.filter(function (x) { return x.end > t0 && x.start < t1; });
+      var peak = Math.max.apply(null, pts.map(function (x) { return x.kw; }).concat([0]));
+      if (pts.length > 1 && peak > 0.05) {
+        var sx = function (t) { return clamp((t - t0) / (t1 - t0), 0, 1) * W; };
+        var sy = function (v) { return (H - bottom) - v / peak * (H - bottom - top); };
+        var line = pts.map(function (x, i) { return (i ? "L" : "M") + sx((x.start + x.end) / 2).toFixed(1) + " " + sy(x.kw).toFixed(1); }).join(" ");
+        var first = sx((pts[0].start + pts[0].end) / 2).toFixed(1), last = sx((pts[pts.length - 1].start + pts[pts.length - 1].end) / 2).toFixed(1);
+        svg.appendChild(el("path", { class: "sun", d: line + " L" + last + " " + (H - bottom) + " L" + first + " " + (H - bottom) + " Z" }));
+        svg.appendChild(el("path", { class: "sun-line", d: line }));
+        var pk = el("text", { class: "axis", x: 2, y: 10 });
+        pk.textContent = "Solar peak " + fmtAbs(peak) + " kW";
+        svg.appendChild(pk);
+      }
+    }
 
     s.forEach(function (x, i) {
       var y0 = y(Math.max(0, x.perKwh)), y1 = y(Math.min(0, x.perKwh));
@@ -841,6 +879,7 @@
     var rows = [
       { label: "Prices", via: c ? c.prices : null, has: current.price.present, ts: current.price.updatedAt, kind: "price", err: failed(["amber"]) },
       { label: "Solar and battery", via: c ? c.telemetry : null, has: hasSite, ts: current.site.updatedAt, kind: "site", err: failed(["sigen", "sigen cloud"]) },
+      { label: "Solar forecast", via: c ? c.forecast : null, has: !!current.solar, ts: current.solar ? current.solar.updatedAt : null, kind: "forecast", err: failed(["solcast"]) },
       { label: "Car", via: c ? c.vehicle : null, has: current.vehicle.present, ts: current.vehicle.updatedAt, kind: "vehicle", err: failed(["polestar"]) },
     ];
     var h = current.health;

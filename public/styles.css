@@ -260,6 +260,10 @@ body[data-phase="loading"] .skel { color: transparent; background: var(--surface
 .chart .now-line { stroke: var(--ink-faint); stroke-dasharray: 2 3; }
 .forecast-foot { margin-top: 10px; font-size: 13px; color: var(--ink-mute); }
 .forecast-foot strong { color: var(--ink); }
+.solar-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.solar-foot i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.chart .sun { fill: var(--solar); opacity: 0.16; }
+.chart .sun-line { fill: none; stroke: var(--solar); stroke-width: 1.5; opacity: 0.9; }
 
 /* --------------------------------------------------------------- vehicle */
 
