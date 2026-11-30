@@ -51,6 +51,9 @@ export function buildToday(history, prices, tz) {
   const { totals, items } = history;
 
   let earned = 0, spent = 0, priced = 0, gridKwh = 0;
+  // Fallback totals integrated from the points, for when Sigen's day totals
+  // are missing.
+  const sum = { solar: 0, exported: 0, imported: 0, consumed: 0, charged: 0, discharged: 0 };
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     const next = items[i + 1] || null;
@@ -61,7 +64,15 @@ export function buildToday(history, prices, tz) {
     const exp = Math.max(0, it.toGrid || 0) * dtH;
     const imp = Math.max(0, it.fromGrid || 0) * dtH;
     gridKwh += exp + imp;
-    const p = prices && prices.find((x) => it.t >= x.start && it.t < x.end);
+    sum.solar += Math.max(0, it.solar || 0) * dtH;
+    sum.consumed += Math.max(0, it.load || 0) * dtH;
+    sum.exported += exp;
+    sum.imported += imp;
+    sum.charged += Math.max(0, it.battery || 0) * dtH;
+    sum.discharged += Math.max(0, -(it.battery || 0)) * dtH;
+    // Amber intervals start one second past the boundary (12:00:01), so
+    // compare on whole minutes.
+    const p = prices && prices.find((x) => it.t >= x.start - (x.start % 60000) && it.t < x.end);
     if (!p) continue;
     priced += exp + imp;
     if (p.feedIn !== null) earned += exp * p.feedIn;
@@ -87,16 +98,18 @@ export function buildToday(history, prices, tz) {
   if (bucket) series.push(close(bucket));
 
   const date = localDate(tz);
-  const consumed = totals.consumed;
-  const imported = totals.imported;
+  const has = items.length > 0;
+  const pick = (k) => (totals[k] !== null && totals[k] !== undefined ? totals[k] : has ? Number(sum[k].toFixed(1)) : null);
+  const consumed = pick("consumed");
+  const imported = pick("imported");
 
   return {
-    solar: totals.solar,
-    exported: totals.exported,
+    solar: pick("solar"),
+    exported: pick("exported"),
     imported,
     consumed,
-    charged: totals.charged,
-    discharged: totals.discharged,
+    charged: pick("charged"),
+    discharged: pick("discharged"),
     selfPowered: consumed > 0 && imported !== null
       ? Math.round(Math.max(0, Math.min(1, 1 - imported / consumed)) * 100)
       : null,

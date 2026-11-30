@@ -367,8 +367,30 @@ footer { font-size: 12px; color: var(--ink-faint); display: grid; gap: 6px; text
 
 @media (min-width: 820px) {
   :root { --gutter: 24px; }
-  .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 1080px; align-items: start; }
-  .banner, footer { grid-column: 1 / -1; }
+  /* Cards interlock so both columns end level: Now and Today on the left,
+     Power flow and Next hours on the right, each stretched to fill its area. */
+  .wrap {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "banner banner"
+      "now    flow"
+      "today  flow"
+      "today  next";
+    gap: 16px; max-width: 1080px; align-items: stretch;
+  }
+  .banner { grid-area: banner; }
+  .now { grid-area: now; }
+  .flow-card { grid-area: flow; }
+  .today-card { grid-area: today; }
+  #forecastCard { grid-area: next; }
+  #vehicleCard, footer { grid-column: 1 / -1; }
+  .card { display: flex; flex-direction: column; }
+  .card[hidden] { display: none; }
+  .now .stats { margin-top: auto; }
+  .flow-card .sankey { flex: 1; display: flex; align-items: center; }
+  .flow-card .sankey svg { max-height: 300px; }
+  #forecastCard .chart { flex: 1; min-height: 132px; }
+  .today-card .chart.day { flex: 1; min-height: 110px; }
   .price-big { font-size: 68px; }
   .tiles { grid-template-columns: repeat(3, 1fr); }
 }
