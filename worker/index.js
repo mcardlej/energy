@@ -17,6 +17,7 @@ import { num, str, isDemo, sources, writesAllowed } from "./env.js";
 import { configResponse } from "./config.js";
 import { getPrice } from "./amber.js";
 import { getTelemetry, setMode, modeOptions } from "./homeassistant.js";
+import { getSigenTelemetry } from "./sigen.js";
 
 /* ----------------------------------------------------------------- caching */
 
@@ -67,6 +68,22 @@ async function buildSnapshot(env) {
     }
   };
 
+  // Telemetry: Home Assistant (local, seconds fresh) if configured, otherwise
+  // the Sigenergy cloud API direct (read only, minutes fresh).
+  const telemetrySource = available.ha
+    ? settle("sigen", () =>
+        cached("ha:telemetry", num(env, "HA_CACHE_MS", 10_000), () =>
+          getTelemetry(env, fetchJson)
+        )
+      )
+    : available.sigen
+      ? settle("sigen cloud", () =>
+          cached("sigen:telemetry", num(env, "SIGEN_CACHE_MS", 300_000), () =>
+            getSigenTelemetry(env, fetchJson)
+          )
+        )
+      : null;
+
   const [price, telemetry] = await Promise.all([
     available.amber
       ? settle("amber", () =>
@@ -75,18 +92,12 @@ async function buildSnapshot(env) {
           )
         )
       : null,
-    available.ha
-      ? settle("sigen", () =>
-          cached("ha:telemetry", num(env, "HA_CACHE_MS", 10_000), () =>
-            getTelemetry(env, fetchJson)
-          )
-        )
-      : null,
+    telemetrySource,
   ]);
 
   const readOnly = !writesAllowed(env);
   const battery = telemetry && telemetry.battery
-    ? { ...telemetry.battery, readOnly }
+    ? withEta(env, { ...telemetry.battery, readOnly })
     : null;
 
   return {
@@ -95,10 +106,28 @@ async function buildSnapshot(env) {
     price,
     site: telemetry ? telemetry.site : null,
     battery,
-    vehicle: telemetry ? telemetry.vehicle : null,
-    today: telemetry ? telemetry.today : null,
+    vehicle: telemetry ? telemetry.vehicle || null : null,
+    today: telemetry ? telemetry.today || null : null,
     errors,
   };
+}
+
+/**
+ * Time to full / empty at the current power, unless the source reported one.
+ * Empty means down to BATTERY_RESERVE_PERCENT (default 0), the backup reserve.
+ */
+function withEta(env, b) {
+  const { soc, capacity, power } = b;
+  if (soc === null || capacity === null || power === null || !capacity) return b;
+  const reserve = num(env, "BATTERY_RESERVE_PERCENT", 0);
+  const out = { ...b };
+  if (power > 0.05 && out.secondsToFull == null) {
+    out.secondsToFull = Math.round(((capacity * (100 - soc)) / 100 / power) * 3600);
+  } else if (power < -0.05 && out.secondsToEmpty == null) {
+    const usable = (capacity * Math.max(0, soc - reserve)) / 100;
+    out.secondsToEmpty = Math.round((usable / -power) * 3600);
+  }
+  return out;
 }
 
 /* ---------------------------------------------------------------- handlers */
@@ -142,6 +171,15 @@ async function handleModeWrite(env, request) {
     return jsonResponse({ error: "read only" }, 403);
   }
 
+  // Only accept writes from this dashboard's own page. A browser always sends
+  // Origin on a cross site POST, so this stops another site from flipping
+  // your inverter through your Access session.
+  const origin = request.headers.get("Origin");
+  const site = request.headers.get("Sec-Fetch-Site");
+  if ((origin && origin !== new URL(request.url).origin) || (site && site !== "same-origin")) {
+    return jsonResponse({ error: "cross origin write refused" }, 403);
+  }
+
   let body;
   try {
     body = await request.json();
@@ -173,9 +211,9 @@ async function handleModeWrite(env, request) {
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy":
-    "default-src 'self'; style-src 'self' https://fonts.googleapis.com; " +
-    "font-src https://fonts.gstatic.com; img-src 'self' data:; " +
-    "connect-src 'self'; frame-ancestors 'none'",
+    "default-src 'self'; img-src 'self' data:; connect-src 'self'; " +
+    "worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; " +
+    "frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
 };

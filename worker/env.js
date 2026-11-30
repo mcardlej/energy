@@ -49,15 +49,16 @@ export function json(env, key, fallback) {
  */
 export function sources(env) {
   return {
-    amber: Boolean(str(env, "AMBER_API_TOKEN") && str(env, "AMBER_SITE_ID")),
+    amber: Boolean(str(env, "AMBER_API_TOKEN")),
     ha: Boolean(str(env, "HA_BASE_URL") && str(env, "HA_TOKEN")),
+    sigen: Boolean(str(env, "SIGEN_APP_KEY") && str(env, "SIGEN_APP_SECRET")),
   };
 }
 
 /** True when no upstream is configured and the bundled sample should be served. */
 export function isDemo(env) {
   const s = sources(env);
-  if (s.amber || s.ha) return false;
+  if (s.amber || s.ha || s.sigen) return false;
   return bool(env, "DEMO", true);
 }
 

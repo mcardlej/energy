@@ -8,12 +8,110 @@
     "renewables": 64,
     "spike": false,
     "forecast": {
-      "start": "2026-07-12T03:00:00Z",
-      "end": "2026-07-12T05:00:00Z",
+      "start": "2026-07-12T04:00:00Z",
+      "end": "2026-07-12T06:00:00Z",
       "perKwh": 4.1
     },
     "updatedAt": "2026-07-12T02:35:00Z",
-    "source": "amber"
+    "source": "amber",
+    "series": [
+      {
+        "start": "2026-07-12T02:30:00Z",
+        "end": "2026-07-12T03:00:00Z",
+        "perKwh": 9.4,
+        "descriptor": "low"
+      },
+      {
+        "start": "2026-07-12T03:00:00Z",
+        "end": "2026-07-12T03:30:00Z",
+        "perKwh": 8.8,
+        "descriptor": "low"
+      },
+      {
+        "start": "2026-07-12T03:30:00Z",
+        "end": "2026-07-12T04:00:00Z",
+        "perKwh": 6.2,
+        "descriptor": "low"
+      },
+      {
+        "start": "2026-07-12T04:00:00Z",
+        "end": "2026-07-12T04:30:00Z",
+        "perKwh": 4.6,
+        "descriptor": "veryLow"
+      },
+      {
+        "start": "2026-07-12T04:30:00Z",
+        "end": "2026-07-12T05:00:00Z",
+        "perKwh": 3.9,
+        "descriptor": "veryLow"
+      },
+      {
+        "start": "2026-07-12T05:00:00Z",
+        "end": "2026-07-12T05:30:00Z",
+        "perKwh": 3.8,
+        "descriptor": "veryLow"
+      },
+      {
+        "start": "2026-07-12T05:30:00Z",
+        "end": "2026-07-12T06:00:00Z",
+        "perKwh": 4.1,
+        "descriptor": "veryLow"
+      },
+      {
+        "start": "2026-07-12T06:00:00Z",
+        "end": "2026-07-12T06:30:00Z",
+        "perKwh": 7.5,
+        "descriptor": "low"
+      },
+      {
+        "start": "2026-07-12T06:30:00Z",
+        "end": "2026-07-12T07:00:00Z",
+        "perKwh": 14.2,
+        "descriptor": "neutral"
+      },
+      {
+        "start": "2026-07-12T07:00:00Z",
+        "end": "2026-07-12T07:30:00Z",
+        "perKwh": 22.8,
+        "descriptor": "neutral"
+      },
+      {
+        "start": "2026-07-12T07:30:00Z",
+        "end": "2026-07-12T08:00:00Z",
+        "perKwh": 31.5,
+        "descriptor": "high"
+      },
+      {
+        "start": "2026-07-12T08:00:00Z",
+        "end": "2026-07-12T08:30:00Z",
+        "perKwh": 38.0,
+        "descriptor": "high"
+      },
+      {
+        "start": "2026-07-12T08:30:00Z",
+        "end": "2026-07-12T09:00:00Z",
+        "perKwh": 29.4,
+        "descriptor": "high"
+      },
+      {
+        "start": "2026-07-12T09:00:00Z",
+        "end": "2026-07-12T09:30:00Z",
+        "perKwh": 18.6,
+        "descriptor": "neutral"
+      },
+      {
+        "start": "2026-07-12T09:30:00Z",
+        "end": "2026-07-12T10:00:00Z",
+        "perKwh": 12.1,
+        "descriptor": "neutral"
+      },
+      {
+        "start": "2026-07-12T10:00:00Z",
+        "end": "2026-07-12T10:30:00Z",
+        "perKwh": 10.3,
+        "descriptor": "low"
+      }
+    ]
   },
   "site": {
     "solar": 4.2,
@@ -31,10 +129,22 @@
     "power": 2.6,
     "mode": "time_of_use",
     "modes": [
-      { "id": "sigen_ai", "label": "Sigen AI" },
-      { "id": "max_self_powered", "label": "Max self powered" },
-      { "id": "time_of_use", "label": "Time of use" },
-      { "id": "fully_fed_to_grid", "label": "Fully fed to grid" }
+      {
+        "id": "sigen_ai",
+        "label": "Sigen AI"
+      },
+      {
+        "id": "max_self_powered",
+        "label": "Max self powered"
+      },
+      {
+        "id": "time_of_use",
+        "label": "Time of use"
+      },
+      {
+        "id": "fully_fed_to_grid",
+        "label": "Fully fed to grid"
+      }
     ],
     "secondsToFull": 5100,
     "secondsToEmpty": null,

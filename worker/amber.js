@@ -1,7 +1,8 @@
 /*
  * Amber Electric → the `price` block of the data contract.
  *
- * Credentials: AMBER_API_TOKEN (secret) and AMBER_SITE_ID (var or secret).
+ * Credentials: AMBER_API_TOKEN (secret). AMBER_SITE_ID is optional: when it
+ * is unset the Worker asks Amber for your sites and uses the active one.
  * Both are read from the Cloudflare environment and never leave the Worker.
  */
 import { str, num } from "./env.js";
@@ -33,10 +34,23 @@ export function cheapestWindow(intervals, slots = 4) {
   return best;
 }
 
+let discoveredSite = null; // per isolate
+
+async function findSite(token, fetchJson) {
+  if (discoveredSite) return discoveredSite;
+  const sites = await fetchJson(`${API}/sites`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+  });
+  if (!Array.isArray(sites) || !sites.length) throw new Error("no sites on this Amber account");
+  const site = sites.find((s) => s.status === "active") || sites[0];
+  discoveredSite = site.id;
+  return discoveredSite;
+}
+
 export async function getPrice(env, fetchJson) {
   const token = str(env, "AMBER_API_TOKEN");
-  const siteId = str(env, "AMBER_SITE_ID");
-  if (!token || !siteId) return null;
+  if (!token) return null;
+  const siteId = str(env, "AMBER_SITE_ID") || (await findSite(token, fetchJson));
 
   const next = num(env, "AMBER_FORECAST_INTERVALS", 16);
   const url = `${API}/sites/${encodeURIComponent(siteId)}/prices/current?next=${next}&resolution=30`;
@@ -60,6 +74,17 @@ export async function getPrice(env, fetchJson) {
   // once against the Amber app.
   const feedSign = num(env, "AMBER_FEED_IN_SIGN", -1) >= 0 ? 1 : -1;
 
+  // The next few hours, current interval first, for the forecast chart.
+  const series = intervals
+    .filter((i) => i.channelType === "general" && (i.type === "CurrentInterval" || i.type === "ForecastInterval"))
+    .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))
+    .map((i) => ({
+      start: i.startTime,
+      end: i.endTime,
+      perKwh: Number(Number(i.perKwh).toFixed(1)),
+      descriptor: i.descriptor ?? null,
+    }));
+
   return {
     descriptor: general.descriptor ?? null,
     buy: Number(general.perKwh),
@@ -67,7 +92,11 @@ export async function getPrice(env, fetchJson) {
     renewables: general.renewables ?? null,
     spike: Boolean(general.spikeStatus && general.spikeStatus !== "none"),
     forecast: cheapestWindow(intervals, num(env, "AMBER_FORECAST_SLOTS", 4)),
-    updatedAt: general.startTime || new Date().toISOString(),
+    series,
+    // When we fetched it, not when the 30 minute interval began: the interval
+    // start can be nearly half an hour old and would trip the stale banner.
+    updatedAt: new Date().toISOString(),
+    intervalStart: general.startTime || null,
     source: "amber",
   };
 }
