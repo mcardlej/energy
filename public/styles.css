@@ -179,6 +179,7 @@ body[data-phase="loading"] .skel { color: transparent; background: var(--surface
 .alert { display: flex; align-items: center; gap: 6px; margin: 8px 0 14px; font-size: 13px; font-weight: 600; color: #8a5300; }
 .alert svg { width: 15px; height: 15px; flex: none; }
 .alert[data-level="good"] { color: #0f6b35; }
+.alert[data-level="info"] { color: var(--ink-mute); }
 .alert[data-level="bad"] { color: #b4233c; }
 .yesterday { margin-top: 10px; font-size: 13px; color: var(--ink-mute); }
 .yesterday strong { color: var(--ink); font-weight: 600; }
