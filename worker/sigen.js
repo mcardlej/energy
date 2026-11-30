@@ -19,10 +19,9 @@
  * For second by second telemetry use the Home Assistant path instead; when
  * both are configured, Home Assistant wins.
  *
- * The endpoint shapes below come from community documentation, not from a
- * published Sigenergy spec. Every assumption is overridable by a setting, and
- * failures are reported in the snapshot's `errors[]` rather than blanking the
- * page.
+ * Endpoints follow Sigenergy's developer documentation (Authentication,
+ * Realtime Data, System Energy Flow). Failures are reported in the
+ * snapshot's `errors[]` rather than blanking the page.
  */
 import { str, num, sigenKey, sigenSecret } from "./env.js";
 
@@ -71,15 +70,39 @@ function b64(s) {
   return btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 }
 
+// After a failed login, wait before trying again. Sigen locks an account
+// after five wrong passwords in an hour, and the page refreshes every 30 s.
+let loginBlockedUntil = 0;
+let lastLoginError = null;
+
 async function accessToken(env, fetchJson) {
   if (token && Date.now() < token.expiresAt) return token.value;
-  const key = b64(`${sigenKey(env)}:${sigenSecret(env)}`);
-  const res = await fetchJson(`${baseUrl(env)}/openapi/auth/login/key`, {
-    method: "POST",
-    headers: baseHeaders(env),
-    body: JSON.stringify({ key }),
-  });
-  const data = unwrap(res, "login");
+  if (Date.now() < loginBlockedUntil) throw lastLoginError;
+
+  // Two documented logins (Authentication, in the Sigen developer docs):
+  //  - "Based On Key": { key: base64(AppKey:AppSecret) } for applications
+  //    that were issued an App Key and App Secret;
+  //  - "Based On Sigen Account": { username, password } for Device Account
+  //    developers, whose application shows "account&password".
+  const byAccount = !str(env, "SIGEN_APP_KEY") && str(env, "SIGEN_USERNAME");
+  const path = byAccount ? "/openapi/auth/login/password" : "/openapi/auth/login/key";
+  const body = byAccount
+    ? { username: sigenKey(env), password: sigenSecret(env) }
+    : { key: b64(`${sigenKey(env)}:${sigenSecret(env)}`) };
+
+  let data;
+  try {
+    const res = await fetchJson(`${baseUrl(env)}${path}`, {
+      method: "POST",
+      headers: baseHeaders(env),
+      body: JSON.stringify(body),
+    });
+    data = unwrap(res, "login");
+  } catch (e) {
+    loginBlockedUntil = Date.now() + num(env, "SIGEN_LOGIN_RETRY_MS", 15 * 60_000);
+    lastLoginError = new Error(`${e.message}; next login attempt in 15 min`);
+    throw lastLoginError;
+  }
   if (!data || !data.accessToken) throw new Error("login: no accessToken in response");
   const life = Number(data.expiresIn) || 3600;
   // Renew five minutes early.
@@ -124,8 +147,10 @@ export async function getSigenTelemetry(env, fetchJson) {
   ) || {};
 
   // Contract: grid positive = importing, battery positive = charging.
-  // Flip with SIGEN_GRID_SIGN=-1 / SIGEN_BATTERY_SIGN=-1 if yours disagree.
-  const gridSign = num(env, "SIGEN_GRID_SIGN", 1) < 0 ? -1 : 1;
+  // Sigen's energyFlow reports gridPower positive when *selling* to the grid
+  // and batteryPower positive when charging, so grid is flipped by default.
+  // Override with SIGEN_GRID_SIGN / SIGEN_BATTERY_SIGN (1 or -1).
+  const gridSign = num(env, "SIGEN_GRID_SIGN", -1) < 0 ? -1 : 1;
   const battSign = num(env, "SIGEN_BATTERY_SIGN", 1) < 0 ? -1 : 1;
   const signed = (v, s) => (v === null ? null : Number((v * s).toFixed(3)));
 

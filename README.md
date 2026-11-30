@@ -270,9 +270,17 @@ cloud API itself.
    API does not report it, and `BATTERY_RESERVE_PERCENT` for the "empty in"
    estimate.
 
-3. **Check the signs once.** Open the dashboard while the sun is up. If it says
-   importing when the Sigen app says exporting, set `SIGEN_GRID_SIGN=-1`; if the
-   battery shows charging while it discharges, set `SIGEN_BATTERY_SIGN=-1`.
+   If your application's authentication type is "account&password" (a Device
+   Account developer, no App Key shown), add `SIGEN_USERNAME` and
+   `SIGEN_PASSWORD` (your Sigen login) as **Secret** instead. A failed login
+   waits 15 minutes before retrying, because Sigen locks an account after five
+   wrong passwords in an hour.
+
+3. **Check the signs once.** Open the dashboard while the sun is up and compare
+   with the Sigen app. Sigen reports grid power positive when exporting, and the
+   app flips that by default. If import and export still look swapped, set
+   `SIGEN_GRID_SIGN=1`; if battery charging looks swapped, set
+   `SIGEN_BATTERY_SIGN=-1`.
 
 4. **Lock it down** with Cloudflare Access before you share the link (see
    [Locking it down](#locking-it-down)).
