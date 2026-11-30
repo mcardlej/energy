@@ -321,7 +321,7 @@
     text($("priceFeedInUnit"), CFG.priceUnit);
     text($("priceRenewables"), p.renewables === null ? "—" : Math.round(p.renewables).toString());
     text($("priceForecast"), p.forecast && p.forecast.start && p.forecast.perKwh !== null
-      ? hourFmt.format(p.forecast.start) + " to " + hourFmt.format(p.forecast.end || p.forecast.start) + " · about " + fmt(p.forecast.perKwh) + "c"
+      ? hourShort.format(p.forecast.start) + " to " + hourShort.format(p.forecast.end || p.forecast.start) + " · " + fmt(p.forecast.perKwh, 0) + "c"
       : "—");
     renderChart(p);
     renderSolar(current && current.solar);
@@ -332,10 +332,9 @@
     line.hidden = !sol || sol.tomorrow === null;
     if (line.hidden) return;
     var parts = [];
-    if (sol.restOfToday > 0.1) parts.push(fmtAbs(sol.restOfToday) + " kWh more today");
-    parts.push(fmtAbs(sol.tomorrow) + " kWh tomorrow" +
-      (sol.tomorrowLow !== null && sol.tomorrowHigh !== null ? " (" + fmtAbs(sol.tomorrowLow, 0) + " to " + fmtAbs(sol.tomorrowHigh, 0) + ")" : ""));
-    text($("solarText"), "Solar forecast: " + parts.join(" · "));
+    if (sol.restOfToday > 0.1) parts.push(fmtAbs(sol.restOfToday, 0) + " kWh more today");
+    parts.push(fmtAbs(sol.tomorrow, 0) + " kWh tomorrow");
+    text($("solarText"), parts.join(" · "));
   }
 
   var SVGNS = "http://www.w3.org/2000/svg";
@@ -363,14 +362,6 @@
 
     var svg = el("svg", { viewBox: "0 0 " + W + " " + H, preserveAspectRatio: "none" });
 
-    if (p.forecast && p.forecast.start) {
-      var i0 = s.findIndex(function (x) { return x.start === p.forecast.start; });
-      var i1 = s.findIndex(function (x) { return x.end === p.forecast.end; });
-      if (i0 >= 0) {
-        if (i1 < i0) i1 = Math.min(s.length - 1, i0 + 3);
-        svg.appendChild(el("rect", { class: "best", x: i0 * bw, y: 0, width: (i1 - i0 + 1) * bw, height: H - bottom, rx: 6 }));
-      }
-    }
     svg.appendChild(el("line", { class: "zero", x1: 0, x2: W, y1: y(0), y2: y(0) }));
 
     // Solar forecast as a soft curve behind the bars, on its own kW scale.
@@ -386,9 +377,6 @@
         var first = sx((pts[0].start + pts[0].end) / 2).toFixed(1), last = sx((pts[pts.length - 1].start + pts[pts.length - 1].end) / 2).toFixed(1);
         svg.appendChild(el("path", { class: "sun", d: line + " L" + last + " " + (H - bottom) + " L" + first + " " + (H - bottom) + " Z" }));
         svg.appendChild(el("path", { class: "sun-line", d: line }));
-        var pk = el("text", { class: "axis", x: 2, y: 10 });
-        pk.textContent = "Solar peak " + fmtAbs(peak) + " kW";
-        svg.appendChild(pk);
       }
     }
 
@@ -755,19 +743,18 @@
       big.className = "money-big " + (v >= 0 ? "pos" : "neg");
       text($("todayNetLabel"), useSaved ? (v >= 0 ? "Saved today" : "Cost today") : (v >= 0 ? "Earned from the grid today" : "Spent on the grid today"));
       text($("todayMoneySub"),
-        "Export earned " + money(t.earned || 0) + " · import cost " + money(t.spent || 0) +
-        (useSaved && t.baseline !== null ? " · without solar and battery: " + money(t.baseline) : "") +
-        " · excl. supply charge");
+        "Earned " + money(t.earned || 0) + " · paid " + money(t.spent || 0) +
+        (useSaved && t.baseline !== null ? " · " + money(t.baseline) + " without solar" : ""));
     }
     var y = current.yesterday, yEl = $("yesterday");
     yEl.hidden = !y || y.net === null;
     if (y && y.net !== null) {
       yEl.textContent = "";
-      yEl.appendChild(document.createTextNode("Yesterday on your Amber bill: "));
+      yEl.appendChild(document.createTextNode("Yesterday (Amber bill) "));
       var strong = document.createElement("strong");
-      strong.textContent = (y.net >= 0 ? "earned " : "cost ") + money(y.net);
+      strong.textContent = (y.net >= 0 ? "+" : "\u2212") + money(y.net);
       yEl.appendChild(strong);
-      yEl.appendChild(document.createTextNode(" (import " + money(y.importCost || 0) + ", export " + money(y.exportEarned || 0) + ")" + (y.estimated ? " · includes estimates" : "")));
+      yEl.title = "Import " + money(y.importCost || 0) + ", export " + money(y.exportEarned || 0) + ", excl. supply charge" + (y.estimated ? ", includes estimates" : "");
     }
 
     var set = function (id, v, d) {
@@ -778,9 +765,6 @@
     set("todayConsumed", t.consumed);
     set("todayExported", t.exported);
     set("todayImported", t.imported);
-    set("todaySelf", t.selfPowered, 0);
-    text($("todayBatt"), t.charged === null ? "—" : fmtAbs(t.charged) + " / " + fmtAbs(t.discharged));
-    $("todayBatt").closest(".tile").hidden = t.charged === null;
     var car = t.car;
     $("carTile").hidden = !car || !(car.kwh > 0);
     if (car && car.kwh > 0) {
@@ -924,6 +908,23 @@
       row.appendChild(dot); row.appendChild(name); row.appendChild(info);
       host.appendChild(row);
     });
+
+    // One quiet summary line; the list opens by itself if something is wrong.
+    var states = Array.prototype.map.call(host.children, function (r) {
+      return { state: r.dataset.state, name: r.querySelector(".conn-name").textContent };
+    });
+    var bad = states.filter(function (x) { return x.state === "error"; });
+    var stale = states.filter(function (x) { return x.state === "stale"; });
+    var ok = states.filter(function (x) { return x.state === "ok"; }).length;
+    var sum = CFG.demo ? "Sample data · nothing connected"
+      : bad.length ? bad.map(function (x) { return x.name; }).join(", ") + (bad.length > 1 ? " need" : " needs") + " attention"
+      : stale.length ? stale.map(function (x) { return x.name; }).join(", ") + " stale"
+      : ok + " sources connected · updated " + relative(current.updatedAt);
+    text($("sourcesSummary"), sum);
+    $("sourcesDot").dataset.state = bad.length ? "error" : stale.length ? "stale" : "ok";
+    var box = $("sourcesBox");
+    if ((bad.length || stale.length) && !box.dataset.autoOpened) { box.open = true; box.dataset.autoOpened = "1"; }
+    if (!bad.length && !stale.length) delete box.dataset.autoOpened;
   }
 
   function render(state) {
