@@ -574,30 +574,47 @@
    * One heads up line, most important first: negative prices, then a
    * coming spike with how long the battery could carry the house.
    */
+  var ICONS = {
+    warn: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z",
+    up: "M3 17l6-6 4 4 8-8M14 7h7v7",
+    tick: "M20 6 9 17l-5-5",
+  };
+
+  /**
+   * One short heads up: negative prices first, then a coming spike with how
+   * long the battery could carry the house. The full sentence goes in the
+   * tooltip and for screen readers.
+   */
   function renderAlert(st) {
-    var box = $("alert"), p = st.price, b = st.battery, msg = null, level = "warn";
+    var box = $("alert"), p = st.price, b = st.battery, a = null;
     if (p.buy !== null && p.buy < 0) {
-      msg = "You're being paid " + fmtAbs(p.buy) + "c/kWh to use power right now."; level = "good";
+      a = { level: "good", icon: "tick", text: "Paid " + fmtAbs(p.buy) + "c/kWh to use power",
+        full: "The price is negative: you are paid " + fmtAbs(p.buy) + "c for each kWh you use right now." };
     } else if (p.feedIn !== null && p.feedIn < 0) {
-      msg = "Exporting costs " + fmtAbs(p.feedIn) + "c/kWh right now. Use your solar at home, such as running appliances or charging the car."; level = "bad";
+      a = { level: "bad", icon: "warn", text: "Exporting costs " + fmtAbs(p.feedIn) + "c/kWh",
+        full: "Feed in is negative: sending solar to the grid costs " + fmtAbs(p.feedIn) + "c per kWh right now. Using it at home is better." };
     } else if (p.series.length > 1 && p.buy !== null) {
       var threshold = Math.max(40, p.buy * 3);
       var spike = p.series.slice(1).find(function (x) { return x.descriptor === "spike" || x.perKwh >= threshold; });
       if (spike) {
-        msg = "Price rises to " + fmt(spike.perKwh, 0) + "c at " + hourFmt.format(spike.start) + ".";
+        var cover = "";
         if (b.soc !== null && b.capacity) {
-          var usable = b.capacity * b.soc / 100;
-          var load = Math.max(0.3, st.site.load || 0);
-          var hrs = usable / load;
-          msg += " Your battery (" + Math.round(b.soc) + "%) can cover " +
-            (hrs >= 24 ? "more than a day" : hrs >= 1.5 ? "about " + Math.round(hrs) + " hours" : "about " + Math.max(10, Math.round(hrs * 60 / 10) * 10) + " minutes") +
-            " of home use.";
+          var hrs = (b.capacity * b.soc / 100) / Math.max(0.3, st.site.load || 0);
+          cover = hrs >= 24 ? "1 day+" : hrs >= 1.5 ? "~" + Math.round(hrs) + "h" : "~" + Math.max(10, Math.round(hrs * 6) * 10) + "m";
         }
-        level = "bad";
+        a = { level: "bad", icon: "up",
+          text: fmt(spike.perKwh, 0) + "c at " + hourShort.format(spike.start) + (cover ? " · battery covers " + cover : ""),
+          full: "Price rises to " + fmt(spike.perKwh, 0) + "c at " + hourFmt.format(spike.start) + "." +
+            (cover ? " At the current use your battery (" + Math.round(b.soc) + "%) covers " + cover.replace("~", "about ") + "." : "") };
       }
     }
-    box.hidden = !msg;
-    if (msg) { box.dataset.level = level; text(box, msg); }
+    box.hidden = !a;
+    if (!a) return;
+    box.dataset.level = a.level;
+    $("alertIcon").setAttribute("d", ICONS[a.icon]);
+    text($("alertText"), a.text);
+    box.title = a.full;
+    box.setAttribute("aria-label", a.full);
   }
 
   function money(c) {
