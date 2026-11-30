@@ -317,6 +317,19 @@ Check it worked by opening `/config.js` on your site. It should start with
 "LOCAL DEVELOPMENT FALLBACK ONLY", Functions are not running: check the root
 directory setting and the latest deployment's build log.
 
+## Solar forecast (Solcast)
+
+1. Create a free home user account at Solcast and add a **rooftop site** for
+   each direction your panels face (location, kW, tilt and azimuth are set
+   there, not here).
+2. Copy each site's **Resource ID** and your **API key**.
+3. In Cloudflare add `SOLCAST_API_KEY` (**Secret**) and `SOLCAST_SITE_IDS`
+   (**Text**, comma separated if more than one), then redeploy.
+
+The free plan allows about 10 requests a day, so the forecast refreshes at
+most 8 times a day across all sites (every 3 hours for one site, 6 hours for
+two), shared through Cloudflare's cache.
+
 ## Install on iPhone
 
 1. Open the dashboard URL in **Safari** and sign in through Cloudflare Access.

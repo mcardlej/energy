@@ -19,6 +19,7 @@ import { getPrice, getDayPrices, getDayUsage } from "./amber.js";
 import { getTelemetry, setMode, modeOptions } from "./homeassistant.js";
 import { getSigenTelemetry, getSigenDay, getSigenDevices, getSigenCar } from "./sigen.js";
 import { buildToday, buildCar, localDate, timeZone, zonedToUtc } from "./today.js";
+import { getSolarForecast, summariseForecast } from "./solcast.js";
 
 /* ----------------------------------------------------------------- caching */
 
@@ -136,6 +137,13 @@ async function buildSnapshot(env) {
     extras.yesterday = usage;
   }
 
+  // Solar forecast (Solcast), independent of the other sources.
+  let solar = null;
+  if (available.solcast) {
+    const fc = await settle("solcast", () => getSolarForecast(env, fetchJson));
+    solar = summariseForecast(fc, timeZone(env), localDate);
+  }
+
   const readOnly = !writesAllowed(env);
   const battery = telemetry && telemetry.battery
     ? withEta(env, { ...telemetry.battery, readOnly })
@@ -150,6 +158,7 @@ async function buildSnapshot(env) {
     vehicle: telemetry ? telemetry.vehicle || null : null,
     today,
     yesterday: extras.yesterday,
+    solar,
     health: extras.health,
     errors,
   };

@@ -48,7 +48,7 @@ export function buildConfig(env) {
     connected: (() => {
       const s = sources(env);
       const telemetry = s.ha ? "Home Assistant" : s.sigen ? "Sigen cloud" : null;
-      return { prices: s.amber ? "Amber" : null, telemetry, vehicle: s.ha ? "Home Assistant" : null };
+      return { prices: s.amber ? "Amber" : null, telemetry, vehicle: s.ha ? "Home Assistant" : null, forecast: s.solcast ? "Solcast" : null };
     })(),
 
     locale: str(env, "LOCALE", "en-AU"),

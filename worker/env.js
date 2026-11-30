@@ -52,6 +52,7 @@ export function sources(env) {
     amber: Boolean(str(env, "AMBER_API_TOKEN")),
     ha: Boolean(str(env, "HA_BASE_URL") && str(env, "HA_TOKEN")),
     sigen: Boolean(sigenKey(env) && sigenSecret(env)),
+    solcast: Boolean(str(env, "SOLCAST_API_KEY") && str(env, "SOLCAST_SITE_IDS")),
   };
 }
 
@@ -70,7 +71,7 @@ export function sigenSecret(env) {
 /** True when no upstream is configured and the bundled sample should be served. */
 export function isDemo(env) {
   const s = sources(env);
-  if (s.amber || s.ha || s.sigen) return false;
+  if (s.amber || s.ha || s.sigen || s.solcast) return false;
   return bool(env, "DEMO", true);
 }
 
