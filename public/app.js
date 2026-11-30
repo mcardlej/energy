@@ -578,6 +578,7 @@
     warn: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z",
     up: "M3 17l6-6 4 4 8-8M14 7h7v7",
     tick: "M20 6 9 17l-5-5",
+    sun: "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z",
   };
 
   /**
@@ -594,7 +595,7 @@
       // Not exporting while feed in is negative means the system is holding
       // solar back; still exporting means it is costing money.
       var exporting = (st.site.grid || 0) < -EPS;
-      a = { level: "bad", icon: "warn", text: exporting ? "Exporting at a cost" : "Solar being curtailed",
+      a = { level: exporting ? "bad" : "info", icon: exporting ? "warn" : "sun", text: exporting ? "Exporting at a cost" : "Solar being curtailed",
         full: "Feed in is negative: sending solar to the grid costs " + fmtAbs(p.feedIn) + "c per kWh right now. Using it at home is better." };
     } else if (p.series.length > 1 && p.buy !== null) {
       var threshold = Math.max(40, p.buy * 3);
