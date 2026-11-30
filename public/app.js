@@ -577,18 +577,21 @@
   function renderAlert(st) {
     var box = $("alert"), p = st.price, b = st.battery, msg = null, level = "warn";
     if (p.buy !== null && p.buy < 0) {
-      msg = "Prices are negative: you are paid to use power right now."; level = "good";
+      msg = "You're being paid " + fmtAbs(p.buy) + "c/kWh to use power right now."; level = "good";
     } else if (p.feedIn !== null && p.feedIn < 0) {
-      msg = "Feed in is negative: exporting costs you right now. Better to charge the battery or car."; level = "bad";
+      msg = "Exporting costs " + fmtAbs(p.feedIn) + "c/kWh right now. Use your solar at home, such as running appliances or charging the car."; level = "bad";
     } else if (p.series.length > 1 && p.buy !== null) {
       var threshold = Math.max(40, p.buy * 3);
       var spike = p.series.slice(1).find(function (x) { return x.descriptor === "spike" || x.perKwh >= threshold; });
       if (spike) {
-        msg = "Prices jump to " + fmt(spike.perKwh, 0) + "c at " + hourFmt.format(spike.start) + ".";
+        msg = "Price rises to " + fmt(spike.perKwh, 0) + "c at " + hourFmt.format(spike.start) + ".";
         if (b.soc !== null && b.capacity) {
           var usable = b.capacity * b.soc / 100;
           var load = Math.max(0.3, st.site.load || 0);
-          msg += " Battery at " + Math.round(b.soc) + "% could run the house for about " + short(usable / load * 3600) + " at the current use.";
+          var hrs = usable / load;
+          msg += " Your battery (" + Math.round(b.soc) + "%) can cover " +
+            (hrs >= 24 ? "more than a day" : hrs >= 1.5 ? "about " + Math.round(hrs) + " hours" : "about " + Math.max(10, Math.round(hrs * 60 / 10) * 10) + " minutes") +
+            " of home use.";
         }
         level = "bad";
       }
